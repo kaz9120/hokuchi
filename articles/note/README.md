@@ -4,10 +4,11 @@
 読む用の Markdown (`index.md`) の 2 層でアーカイブしています。取り込みと検査は
 `tools/notes` の `hokuchi-note` が行います。
 
-全 59 本。
+全 60 本。
 
 | 公開日 | タイトル | 原文 |
 |---|---|---|
+| 2026-12-05 | [薪を割る。](2026-12-05-2026-12-04-n0ji/) | [note](https://note.com/kyamamoto9120/n/n6c839a4749d1) |
 | 2026-12-02 | [メタル薪使ってみた](2026-12-02-metal-firewood/) | [note](https://note.com/kyamamoto9120/n/n3aa981a737ba) |
 | 2026-12-01 | [勝ちたい、勝ちたい、勝ちたい…！](2026-12-01-want-to-win/) | [note](https://note.com/kyamamoto9120/n/nace951cce9c8) |
 | 2026-11-29 | [2026年11月の活動振り返り](2026-11-29-monthly-review/) | [note](https://note.com/kyamamoto9120/n/n6ac0530a9d17) |

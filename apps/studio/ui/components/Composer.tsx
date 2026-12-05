@@ -111,7 +111,8 @@ export function Composer({
         disabled={disabled}
         placeholder={placeholder}
         aria-label="話す"
-        className="resize-y border-0 bg-transparent p-1 text-base leading-7 shadow-none focus-visible:outline-none"
+        // Textarea は中身に合わせて伸びる。音声入力で長く話すと会話の履歴を押し出すので、画面の 4 割で止めて中をスクロールさせる
+        className="max-h-[40dvh] overflow-y-auto resize-y border-0 bg-transparent p-1 text-base leading-7 shadow-none focus-visible:outline-none"
       />
       {files.length > 0 && (
         <div className="flex flex-wrap gap-2">

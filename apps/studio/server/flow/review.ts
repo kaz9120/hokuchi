@@ -50,7 +50,7 @@ export function targetOf(work: Work, p: Proposals = readProposals(work.id).propo
 export const sourcesOf = (work: Work) => [readGenanMaterial(work.id), readMaterial(work.id)].filter(Boolean).join('\n\n')
 
 const RETURN = `答えは次の JSON だけにしてください。前後に説明やコードブロックを付けないでください。挙げるものが無ければ findings を空にします。無理に挙げないでください。
-{"findings":[{"where":"どこか (案 1、見出し、シーンの名前など)","quote":"外れている文の引用 (原文のまま、60 字まで)","rule":"外れている定義か、防ぎたいことの名前","problem":"何が外れているかを 1〜2 文","fix":"直す案を 1 つ"}]}`
+{"findings":[{"where":"どこか (案 1 の問い、見出し、シーンの名前など。欄の名前は日本語で)","quote":"外れている文の引用 (原文のまま、60 字まで)","rule":"外れている定義・条件・防ぎたいことの名前だけ","problem":"何が外れているかを 1〜2 文","fix":"直す案を 1 つ"}]}`
 
 const clean = (raw: any, target: string): ReviewFinding[] => {
   const flat = (s: string) => s.replace(/\s+/g, '')

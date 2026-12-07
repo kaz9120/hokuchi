@@ -1,18 +1,25 @@
-// 出した後の面。片付け (学びの案を選ぶ → 変更を記録する) と、出したものへの行き先
+// 出した後の面。出したものへの行き先、知らせる (予告編)、原案に戻す話、防ぎたいことの案、変更の記録
 import { Check, ExternalLink, GitCommitHorizontal, Upload } from 'lucide-react'
 import { Button } from 'takibi-design-system'
+import { Made } from './Made'
+import { PreventForm } from './PreventForm'
 import type { WorkCtx } from '../pages/Work'
 import { Frame, Section, LinkButton } from './common'
-import { Learnings } from './Learnings'
 
 export function Shipped({ ctx }: { ctx: WorkCtx }) {
   const w = ctx.view.work
-  const learnings = ctx.view.proposals.learnings ?? []
+  const { back = [], prevent } = ctx.view.proposals
   const files = ctx.view.uncommitted ?? []
-  const what = w.kind === 'note' ? '公開した記事' : w.decided.scope === 'public' ? 'サイトに出した発表' : '社内で発表した発表'
+  const what = w.kind === 'trailer' ? '流した予告編' : w.kind === 'note' ? '公開した記事' : w.decided.scope === 'public' ? 'サイトに出した発表' : '社内で発表した発表'
   return (
     <Frame ctx={ctx} title={ctx.view.chores.length ? '片付け' : '出した'} lead={`${what}（${(w.shipped?.at ?? '').slice(0, 10)}）`}>
       <div className="flex flex-wrap gap-2">
+        {w.shipped?.by === 'posted' && w.shipped.ref && (
+          <LinkButton variant="secondary" href={w.shipped.ref}>
+            <ExternalLink aria-hidden />
+            流した投稿を開く
+          </LinkButton>
+        )}
         {w.note?.url && (
           <LinkButton variant="secondary" href={w.note.url}>
             <ExternalLink aria-hidden />
@@ -27,7 +34,7 @@ export function Shipped({ ctx }: { ctx: WorkCtx }) {
         )}
         {w.kind === 'note' && (
           <Button variant="ghost" onClick={() => void ctx.press('revise')}>
-            改稿する
+            追記する
           </Button>
         )}
         {w.kind === 'talk' && w.decided.scope === 'public' && (
@@ -36,11 +43,32 @@ export function Shipped({ ctx }: { ctx: WorkCtx }) {
           </Button>
         )}
       </div>
-      <Learnings ctx={ctx} />
-      <Section title="変更を記録する" hint="git のコミット。取り込みと学びで変わったファイルを 1 回で記録します">
-        {!w.learned ? (
-          <p className="text-sm text-fg-muted">学びの案を選び終えると、記録できます</p>
-        ) : files.length ? (
+      {w.kind === 'trailer' && w.decided.trailer && <p className="rounded-lg border border-line-subtle bg-surface-raised p-4 whitespace-pre-wrap text-fg">{w.decided.trailer.text}</p>}
+      <Made ctx={ctx} />
+      {back.length > 0 && (
+        <Section title="原案に戻す話" hint="公開したものにあって、原案に無い話です。戻すと、次の記事や発表で使えます">
+          <ul className="flex flex-col gap-2">
+            {back.map((t, i) => (
+              <li key={t} className="flex flex-wrap items-center gap-2 rounded-lg border border-line-subtle bg-surface-raised p-3">
+                <p className="min-w-0 flex-1 basis-60 text-fg">{t}</p>
+                <Button size="sm" variant="secondary" onClick={() => void ctx.press('take-back', { index: i })}>
+                  原案に戻す
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => void ctx.press('skip-back', { index: i })}>
+                  戻さない
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      {prevent?.prevent && (
+        <Section title="防ぎたいことの案" hint="あなたの直しから見つけたものです。足すと、次からレビュー役が見つけます">
+          <PreventForm value={prevent} submit="防ぎたいことに足す" onSave={(p) => ctx.press('add-prevent', p)} onCancel={() => void ctx.press('skip-prevent')} cancel="足さない" />
+        </Section>
+      )}
+      {w.kind !== 'trailer' && <Section title="変更を記録する" hint="git のコミット。取り込みや公開で変わったファイルを 1 回で記録します">
+        {files.length ? (
           <>
             <p className="text-sm text-fg">{summarize(files.map((f) => f.path))}</p>
             <details className="text-sm">
@@ -74,17 +102,16 @@ export function Shipped({ ctx }: { ctx: WorkCtx }) {
             )}
           </div>
         )}
-      </Section>
+      </Section>}
     </Frame>
   )
 }
 
-/** 変わったファイルを、話者の言葉でまとめる (「取り込んだ記事 1 本・学び 2 か所」) */
+/** 変わったファイルを、話者の言葉でまとめる (「取り込んだ記事 1 本・発表のファイル 2 件」) */
 function summarize(paths: string[]): string {
   const articles = new Set(paths.filter((p) => p.startsWith('articles/note/') && /\d{4}-\d{2}-\d{2}-/.test(p)).map((p) => p.split('/')[2])).size
-  const rules = paths.filter((p) => p.includes('/references/')).length
   const talks = paths.filter((p) => p.startsWith('talks/')).length
   const parts = paths.filter((p) => p.startsWith('packages/') || p.startsWith('parts/')).length
-  const out = [articles && `取り込んだ記事 ${articles}本`, rules && `学びを足した規範 ${rules}つ`, talks && `発表のファイル ${talks}件`, parts && `部品 ${parts}件`].filter(Boolean)
+  const out = [articles && `取り込んだ記事 ${articles}本`, talks && `発表のファイル ${talks}件`, parts && `部品 ${parts}件`].filter(Boolean)
   return out.length ? out.join('・') : `${paths.length}件のファイル`
 }

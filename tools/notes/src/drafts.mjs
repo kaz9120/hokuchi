@@ -7,7 +7,7 @@
 //   <slug>/index.md       原稿 (front matter と本文)
 //   <slug>/assets/        画像
 //   <slug>/feedback.yaml  指摘のスレッド (studio が読み書きする)
-//   <slug>/readers.yaml   聴衆役の読み手。<slug>/reads/ が読みの結果
+//   <slug>/readers.yaml   2026-12 に外した聴衆役の読み手。<slug>/reads/ が読みの結果
 
 import fs from 'node:fs';
 import os from 'node:os';

@@ -315,6 +315,7 @@ test('予告編は本編から作り、4 つと文がそろわないと流せな
   const note = await made('note')
   await studio.press(note, 'decide-plot', { decided: { plot: PLOT } })
   await idle(note)
+  assert.throws(() => studio.make(note, 'trailer'), /公開してから/, '開いてもらう URL がまだ無い')
   updateWork(note, (w) => {
     w.shipped = { at: '2026-12-10T00:00:00Z', by: 'note' }
     w.recorded = true

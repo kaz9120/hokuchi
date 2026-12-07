@@ -3,6 +3,7 @@ import { ExternalLink } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Badge, Heading, Input, Skeleton, ToggleGroup, ToggleGroupItem } from 'takibi-design-system'
 import type { ShelfItem } from '../../shared/types'
+import { KIND_LABEL } from '../../shared/types'
 import { api, useLoad } from '../lib/api'
 import { link } from '../lib/router'
 
@@ -71,7 +72,7 @@ function ShelfCard({ item: i }: { item: ShelfItem }) {
       <div className="aspect-[1280/670] overflow-hidden rounded-t-lg bg-surface-sunken">{i.cover ? <img src={i.cover} alt="" loading="lazy" className="size-full object-cover" /> : <div className="flex size-full items-center justify-center p-4 text-center text-sm text-fg-subtle">{i.title}</div>}</div>
       <div className="flex flex-col gap-1.5 p-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          <Badge>{i.kind === 'note' ? '記事' : '発表'}</Badge>
+          <Badge>{KIND_LABEL[i.kind]}</Badge>
           {i.scope === 'internal' && <Badge variant="info">社内</Badge>}
           <span className="text-xs text-fg-muted tabular-nums">{i.date}</span>
         </div>

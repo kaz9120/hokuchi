@@ -8,8 +8,7 @@ import type { SceneView, TalkView } from '../../shared/types'
 import { api } from '../lib/api'
 import type { WorkCtx } from '../pages/Work'
 import { Advance, Frame, PointButton, Section, LinkButton } from './common'
-import { Readers } from './Readers'
-import { Learnings } from './Learnings'
+import { PlotCard } from './PlotCard'
 import { useLoad } from '../lib/api'
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
@@ -27,7 +26,8 @@ export function TalkBoard({ ctx }: { ctx: WorkCtx }) {
       <Present ctx={ctx} />
     )
   return (
-    <Frame ctx={ctx} title={step === 'storyboard' ? '絵コンテ' : step === 'slides' ? 'スライド' : '発表'} lead={`中核メッセージ: ${w.decided.core ?? '未定'}`} footer={footer}>
+    <Frame ctx={ctx} title={step === 'storyboard' ? '絵コンテ' : step === 'slides' ? 'スライド' : '発表'} lead={w.decided.plot ? undefined : w.decided.core} footer={footer}>
+      {w.decided.plot && step !== 'present' && <PlotCard plot={w.decided.plot} />}
       {/* 組み立てが見た目の差で止まったら、確かめる画像を本文の先頭に出す (下の帯に入れると本文を覆う) */}
       {step === 'present' && w.decided.scope === 'public' && w.presented && w.deployBlocked ? <SiteDiff count={w.deployBlocked} /> : null}
       {talk?.stageUrl && (
@@ -62,8 +62,6 @@ export function TalkBoard({ ctx }: { ctx: WorkCtx }) {
           ))}
         </div>
       </Section>
-      {w.presented && !w.shipped && <Learnings ctx={ctx} />}
-      {!w.presented && <Readers ctx={ctx} />}
     </Frame>
   )
 }

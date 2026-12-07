@@ -1,13 +1,13 @@
 // 記事の「原稿」の面。段落ごとに読み、その場で直すか、段落を指して話す。
-// lint の指摘は段落の横に、見出しごとの字数と目安は上に出す
+// lint の指摘と、話した記録に無い数字は、段落の横に出す
 import { TriangleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Badge, Textarea, cn, toast } from 'takibi-design-system'
+import { Badge, Textarea, toast } from 'takibi-design-system'
 import type { Block, Finding, NoteView } from '../../shared/types'
 import { api, fileUrl } from '../lib/api'
 import type { WorkCtx } from '../pages/Work'
 import { Advance, Frame, PointButton, Section } from './common'
-import { Readers } from './Readers'
+import { PlotCard } from './PlotCard'
 
 export function NoteDraft({ ctx }: { ctx: WorkCtx }) {
   const note = ctx.view.note
@@ -17,10 +17,10 @@ export function NoteDraft({ ctx }: { ctx: WorkCtx }) {
     <Frame
       ctx={ctx}
       title="原稿"
-      lead={`伝えたいこと: ${ctx.view.work.decided.core ?? '未定'}`}
-      footer={<Advance ctx={ctx} action="to-publish" label="公開の準備へ" disabled={!note.blocks.length} hint={note.blocks.length ? `${note.total}字${errors ? `・lint の指摘 ${errors}件` : ''}` : undefined} />}
+      lead={ctx.view.revising ? '公開した本文は書き換えず、最後に追記します' : '初稿は、プロットだけから書いています。足したい話があれば、会話で話してください'}
+      footer={<Advance ctx={ctx} action="to-publish" label={ctx.view.revising ? '追記を公開する' : '公開の準備へ'} disabled={!note.blocks.length} hint={note.blocks.length ? `${note.total}字${errors ? `・lint の指摘 ${errors}件` : ''}` : undefined} />}
     >
-      <Wave note={note} />
+      {ctx.view.work.decided.plot && <PlotCard plot={ctx.view.work.decided.plot} />}
       <Section title="本文" hint={note.blocks.length ? '段落を押すと直せます' : ctx.locked ? 'Claude が書いています。書けた段落から出ます' : 'まだ原稿はありません'}>
         <ol className="flex flex-col">
           {note.blocks.map((b) => (
@@ -39,35 +39,27 @@ export function NoteDraft({ ctx }: { ctx: WorkCtx }) {
           </ul>
         )}
       </Section>
-      <Readers ctx={ctx} />
+      <Wave note={note} />
     </Frame>
   )
 }
 
-/** 見出しごとの実際の字数と、構成の目安 */
+/** 見出しごとの字数。どこがいちばん厚いかを見る */
 function Wave({ note }: { note: NoteView }) {
-  if (!note.chars.length || !note.blocks.length) return null
-  const max = Math.max(...note.chars.map((c) => c.chars), ...note.outline.map((o) => o.budget), 1)
+  if (note.chars.length < 2 || !note.blocks.length) return null
+  const max = Math.max(...note.chars.map((c) => c.chars), 1)
   return (
-    <Section title="見出しごとの字数" hint="濃い棒が実際、枠が構成の目安">
+    <Section title="見出しごとの字数" hint="「動くところ」がいちばん厚いかを見る">
       <ul className="flex flex-col gap-1.5">
-        {note.chars.map((c, i) => {
-          const o = note.outline.find((x) => x.title === c.title)
-          const over = o && o.grain === '粗' && c.chars > Math.max(o.budget, 150)
-          return (
-            <li key={i} className="grid grid-cols-[minmax(0,12rem)_1fr_4rem] items-center gap-3 text-sm">
-              <span className="truncate text-fg-muted">
-                {c.title}
-                {o?.grain === '密' && <span className="ml-1 text-brand">厚</span>}
-              </span>
-              <span className="relative h-3 rounded-sm bg-surface-sunken">
-                {o && <span className="absolute inset-y-0 left-0 rounded-sm border border-line-strong" style={{ width: `${(o.budget / max) * 100}%` }} />}
-                <span className={cn('absolute inset-y-0.5 left-0 rounded-sm', over ? 'bg-warning' : o?.grain === '密' ? 'bg-brand' : 'bg-fg-subtle')} style={{ width: `${(c.chars / max) * 100}%` }} />
-              </span>
-              <span className={cn('text-right tabular-nums', over ? 'text-warning' : 'text-fg-muted')}>{c.chars}字</span>
-            </li>
-          )
-        })}
+        {note.chars.map((c, i) => (
+          <li key={i} className="grid grid-cols-[minmax(0,12rem)_1fr_4rem] items-center gap-3 text-sm">
+            <span className="truncate text-fg-muted">{c.title}</span>
+            <span className="relative h-3 rounded-sm bg-surface-sunken">
+              <span className="absolute inset-y-0.5 left-0 rounded-sm bg-fg-subtle" style={{ width: `${(c.chars / max) * 100}%` }} />
+            </span>
+            <span className="text-right text-fg-muted tabular-nums">{c.chars}字</span>
+          </li>
+        ))}
       </ul>
     </Section>
   )

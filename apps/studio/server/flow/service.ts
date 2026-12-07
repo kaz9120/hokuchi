@@ -11,7 +11,7 @@ import { KIND_LABEL, STEPS, STEP_LABEL } from '../../shared/types.ts'
 import { NOTES_CLI, PRIVATE, SITE_BUILD, WRANGLER, gitRoot, places, repoRoot } from '../infra/config.ts'
 import { conflict, invalid } from '../infra/errors.ts'
 import { readText, writeText, yamlText } from '../infra/files.ts'
-import { draftFile, editBlock, ensureDraft, noteView, renameDraft, reviseFromArchive, setMeta } from '../media/notes.ts'
+import { draftFile, editBlock, ensureDraft, noteView, parseDraft, renameDraft, reviseFromArchive, setMeta } from '../media/notes.ts'
 import { boardFile, editNote, siteTalkOf, talkView } from '../media/talks.ts'
 import { listArchives } from '../store/archive.ts'
 import { addPrevent } from '../store/design.ts'
@@ -93,7 +93,7 @@ export class Studio {
     const turn = turnOf(work, state, !!serverJob, chores)
     const lastRun = readRuns(id).filter((r) => r.type === 'end').at(-1)
     const stalled = turn === 'you' && !!lastRun && lastRun.result !== 'done' && lastRun.result !== 'stopped' && readChat(id).at(-1)?.tone === 'error'
-    const ask = serverJob ?? (stalled ? 'Claude の作業が止まりました。続けてもらうか、話しかける' : askOf(work, proposals, state, turn, chores))
+    const ask = serverJob ?? (stalled ? (lastRun.what === 'review' ? '見てもらえませんでした。もう一度頼むか、先に進む' : 'Claude の作業が止まりました。続けてもらうか、話しかける') : askOf(work, proposals, state, turn, chores))
     const note = work.kind === 'note' ? noteView(work) : undefined
     if (note && work.from && work.step === 'draft' && !work.revising) {
       // 記録に無い数字は、lint と並べていつも出す。AI に頼まなくても分かることなので
@@ -318,6 +318,8 @@ export class Studio {
         }
     } else if (kind === 'trailer') {
       if (src.kind !== 'note' && src.kind !== 'talk') throw invalid('予告編は、記事か発表から作ります')
+      // 記事は、開いてもらう URL ができてから。発表は、登壇が決まっていれば先に知らせられる
+      if (src.kind === 'note' && !src.shipped) throw invalid('予告編は、記事を公開してから作ります')
       if (!src.decided.plot && !src.shipped) throw invalid('先に本編のプロットを決めてください')
       work = createWork('trailer', { from: id })
       updateWork(work.id, (w) => {
@@ -734,7 +736,6 @@ export class Studio {
       if (w.step === 'genan') {
         w.decided.genan = needGenan(d.genan ?? proposals.genan)
         w.settledAt = new Date().toISOString()
-        w.title ||= w.decided.genan.view.slice(0, 40)
       }
       if (w.step === 'plot') {
         w.decided.plot = needPlot(d.plot)
@@ -1061,7 +1062,8 @@ function provisionalTitle(w: Work) {
   return line.length > 40 ? `${line.slice(0, 40)}…` : line
 }
 
-const titleOf = (w: Work): string => w.title || (w.kind === 'talk' ? talkTitle(w) : '') || provisionalTitle(w)
+const draftTitle = (w: Work) => String(parseDraft((w.note?.slug && readText(draftFile(w.note.slug))) || '').meta.title ?? '').replace(/^無題$/, '')
+const titleOf = (w: Work): string => w.title || (w.kind === 'talk' ? talkTitle(w) : w.kind === 'note' ? draftTitle(w) : '') || provisionalTitle(w)
 
 /** 予告編に渡す本編の中身。公開していればその本文、まだなら原稿か絵コンテ */
 function bodyOf(w: Work): string {

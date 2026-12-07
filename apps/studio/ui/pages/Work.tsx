@@ -1,10 +1,10 @@
 // 作品の画面。左が会話、右が「いまのステップで見て決めるもの」。上にステップの並び。
 // 進む操作は右の面の終わりに 1 つだけ置く。Claude が作業中は、右の面は読むだけにする
-import { ArrowLeft, Check, ChevronDown, Loader2, MoreHorizontal, TriangleAlert, Wrench } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Loader2, MoreHorizontal, TriangleAlert, Wrench } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ToggleGroup, ToggleGroupItem, AlertDialog, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, Badge, Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Skeleton, Step, Steps, cn, toast } from 'takibi-design-system'
 import type { Anchor, ChatEntry, WorkView } from '../../shared/types'
-import { STEPS, STEP_LABEL } from '../../shared/types'
+import { KIND_LABEL, STEPS, STEP_LABEL } from '../../shared/types'
 import { Composer } from '../components/Composer'
 import { Markdown } from '../components/Markdown'
 import { api, fileUrl, useEvents, useLoad } from '../lib/api'
@@ -62,21 +62,24 @@ export function WorkPage({ id }: { id: string }) {
           </a>
           <div className="flex min-w-0 flex-col">
             <div className="flex items-center gap-2">
-              <Badge>{view.work.kind === 'note' ? '記事' : '発表'}</Badge>
+              <Badge>{KIND_LABEL[view.work.kind]}</Badge>
               {view.work.kind === 'talk' && <Badge variant={view.work.decided.scope === 'public' ? 'brand' : 'info'}>{view.work.decided.scope === 'public' ? '公開' : '社内'}</Badge>}
-              {view.revising && <Badge variant="warning">改稿中</Badge>}
+              {view.revising && <Badge variant="warning">追記中</Badge>}
               {view.work.reworking && <Badge variant="warning">手直し中</Badge>}
               {view.work.dropped && <Badge variant="danger">やめた</Badge>}
             </div>
             <h1 className="truncate text-lg font-semibold text-fg-strong">{view.work.title || view.note?.title || '無題'}</h1>
           </div>
-          <Steps current={current} className="order-last min-w-[280px] flex-1 basis-full lg:order-none lg:basis-0">
-            {steps.map((s) => (
-              <Step key={s} title={STEP_LABEL[s]} />
-            ))}
-          </Steps>
+          {steps.length > 1 && (
+            <Steps current={current} className="order-last min-w-[280px] flex-1 basis-full lg:order-none lg:basis-0">
+              {steps.map((s) => (
+                <Step key={s} title={STEP_LABEL[s]} />
+              ))}
+            </Steps>
+          )}
           <WorkMenu ctx={ctx} />
         </div>
+        <From view={view} />
       </div>
       <div className="flex shrink-0 flex-col items-center gap-1.5 border-b border-line-subtle px-4 py-2 lg:hidden">
         <ToggleGroup variant="segmented" size="sm" value={[pane]} onValueChange={(v) => v[0] && setPane(v[0] as 'chat' | 'panel')} aria-label="表示">
@@ -109,6 +112,22 @@ export function WorkPage({ id }: { id: string }) {
   )
 }
 
+/** 元になった原案か本編。押すと開く */
+function From({ view }: { view: WorkView }) {
+  const from = view.family.find((f) => f.rel === 'from')
+  if (!from) return null
+  return (
+    <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-2 text-sm md:px-6">
+      <a {...link(`/works/${from.id}`)} className="flex min-w-0 items-center gap-1.5 text-fg-muted hover:text-fg">
+        <Badge>{KIND_LABEL[from.kind]}</Badge>
+        <span className="truncate">{from.title}</span>
+        <ArrowRight className="size-3.5 shrink-0" aria-hidden />
+      </a>
+      {view.genanNewer && <span className="text-warning">この原案は、始めたときより新しくなっています。作りかけの中身は変わりません</span>}
+    </div>
+  )
+}
+
 function WorkMenu({ ctx }: { ctx: WorkCtx }) {
   const { view } = ctx
   const w = view.work
@@ -119,7 +138,7 @@ function WorkMenu({ ctx }: { ctx: WorkCtx }) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>この作品をやめますか</AlertDialogTitle>
-            <AlertDialogDescription>Claude の作業を止め、原稿はごみ箱（hokuchi-private/trash/）に移します。</AlertDialogDescription>
+            <AlertDialogDescription>Claude の作業を止めて、「やること」から外します。中身は残るので、話せば再開できます。</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogClose render={<Button variant="ghost" />}>やめない</AlertDialogClose>
@@ -136,18 +155,15 @@ function WorkMenu({ ctx }: { ctx: WorkCtx }) {
         </MenuTrigger>
         <MenuContent align="end">
           {w.kind === 'talk' && !w.dropped && (w.decided.scope === 'public' ? !w.shipped && <MenuItem onClick={() => void ctx.press('set-scope', { scope: 'internal' })}>社内の発表にする</MenuItem> : <MenuItem onClick={() => void ctx.press('set-scope', { scope: 'public' })}>公開する発表にする</MenuItem>)}
-          {w.kind === 'note' && w.shipped && !view.revising && <MenuItem onClick={() => void ctx.press('revise')}>改稿する</MenuItem>}
-          {!w.shipped && !w.dropped && w.step !== 'core' && <MenuItem disabled={ctx.locked} onClick={() => void ctx.press('step-back')}>前のステップに戻る</MenuItem>}
-          {w.kind === 'talk' && !w.shipped && !w.dropped && w.step !== 'core' && (
+          {w.kind === 'note' && w.shipped && !view.revising && <MenuItem onClick={() => void ctx.press('revise')}>追記する</MenuItem>}
+          {!w.shipped && !w.dropped && STEPS[w.kind].indexOf(w.step) > 0 && <MenuItem disabled={ctx.locked} onClick={() => void ctx.press('step-back')}>前のステップに戻る</MenuItem>}
+          {w.kind === 'talk' && !w.shipped && !w.dropped && w.step !== 'plot' && (
             <MenuItem disabled={ctx.locked} onClick={() => void ctx.press('allow-parts')}>
               部品を直すのを許す（次の 1 回だけ）
             </MenuItem>
           )}
           {w.kind === 'talk' && talkReady(view) && <MenuItem disabled={ctx.locked} onClick={() => void ctx.press('export')}>1 つの HTML と PDF に書き出す</MenuItem>}
-          {!w.dropped && w.decided.core && (
-            <MenuItem onClick={() => void api.derive(w.id).then(({ id }) => navigate(`/works/${id}`))}>{w.kind === 'talk' ? '同じ材料で記事も書く' : '同じ材料で発表も作る'}</MenuItem>
-          )}
-          {view.revising && <MenuItem onClick={() => void ctx.press('cancel-revise')}>改稿をやめる</MenuItem>}
+          {view.revising && <MenuItem onClick={() => void ctx.press('cancel-revise')}>追記をやめる</MenuItem>}
           {w.note?.url && (
             <MenuItem onClick={() => window.open(w.note!.url, '_blank')}>note で開く</MenuItem>
           )}
@@ -205,6 +221,12 @@ function Conversation({ ctx, anchors, setAnchors }: { ctx: WorkCtx; anchors: Anc
             </div>
           </div>
         )}
+        {view.state === 'checking' && (
+          <div className="flex items-center gap-2 text-sm text-fg-muted">
+            <Loader2 className="size-4 animate-spin text-brand motion-reduce:animate-none" aria-hidden />
+            {view.ask}
+          </div>
+        )}
         {live.state === 'queued' && <p className="text-sm text-fg-muted">ほかの作品で Claude が作業中なので、順番を待っています</p>}
         {live.queuedText && (
           <div className="flex flex-col gap-2 rounded-md border border-dashed border-line-strong px-3 py-2 text-sm">
@@ -238,12 +260,11 @@ function Conversation({ ctx, anchors, setAnchors }: { ctx: WorkCtx; anchors: Anc
         <Composer
           running={ctx.locked}
           quiet
-          disabled={!!view.work.dropped}
           anchors={anchors}
           onRemoveAnchor={(ref) => setAnchors(anchors.filter((a) => a.ref !== ref))}
           rows={3}
-          placeholder={view.work.dropped ? 'やめた作品です' : '話す・貼る・指した場所について伝える'}
-          onStop={() => void api.stop(id)}
+          placeholder={view.work.dropped ? '話すと、この作品を再開します' : '話す・貼る・指した場所について伝える'}
+          onStop={() => void api.stop(id).catch((e) => toast.add({ title: String(e.message), type: 'error' }))}
           onSend={async ({ text, files, anchors: a, mode }) => {
             ctx.set(await api.say(id, { text, files, anchors: a, mode }))
             setAnchors([])

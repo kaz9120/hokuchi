@@ -1,6 +1,6 @@
 // サーバの API。失敗は { error } の文を Error にして投げる
 import { useEffect, useRef, useState } from 'react'
-import type { Anchor, HomeView, Kind, Neta, Proposals, Section, ShelfItem, WorkView } from '../../shared/types'
+import type { Anchor, Card, Design, HomeView, Kind, Neta, Prevent, Proposals, Series, SeriesView, ShelfItem, WorkView } from '../../shared/types'
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, { method, headers: body === undefined ? undefined : { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
@@ -10,6 +10,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 
 export type Attachment = { name: string; data: string }
+export type GenanCard = Card & { view: string; series?: string; made: WorkView['family'] }
 
 export const api = {
   home: () => call<HomeView>('GET', '/api/home'),
@@ -17,14 +18,19 @@ export const api = {
   neta: () => call<Neta[]>('GET', '/api/neta'),
   addNeta: (text: string) => call<{ file: string }>('POST', '/api/neta', { text }),
   trashNeta: (file: string) => call('DELETE', `/api/neta/${encodeURIComponent(file)}`),
-  start: (kind: Kind, text: string, files: Attachment[], seed?: string) => call<{ id: string }>('POST', '/api/works', { kind, text, files, seed }),
+  start: (text: string, files: Attachment[], seed?: string) => call<{ id: string }>('POST', '/api/works', { text, files, seed }),
+  make: (id: string, kind: Kind, text = '', files: Attachment[] = []) => call<{ id: string }>('POST', `/api/works/${id}/make`, { kind, text, files }),
+  genans: () => call<GenanCard[]>('GET', '/api/genans'),
+  series: () => call<SeriesView[]>('GET', '/api/series'),
+  saveSeries: (s: Partial<Series>) => call<Series>('PUT', '/api/series', s),
+  design: () => call<Design>('GET', '/api/design'),
+  addPrevent: (p: Prevent) => call<Design>('POST', '/api/prevent', p),
+  editPrevent: (key: string, item: Prevent | null) => call<Design>('PUT', '/api/prevent', { key, item }),
   work: (id: string) => call<WorkView>('GET', `/api/works/${id}`),
   say: (id: string, body: { text: string; files?: Attachment[]; anchors?: Anchor[]; mode?: 'after' | 'interrupt' }) => call<WorkView>('POST', `/api/works/${id}/say`, body),
   stop: (id: string) => call('POST', `/api/works/${id}/stop`),
-  derive: (id: string) => call<{ id: string }>('POST', `/api/works/${id}/derive`, {}),
   press: (id: string, action: string, payload: unknown = {}) => call<WorkView>('POST', `/api/works/${id}/press/${action}`, payload),
   paragraph: (id: string, n: number, text: string, base: string) => call<WorkView>('PUT', `/api/works/${id}/paragraphs/${n}`, { text, base }),
-  outline: (id: string, sections: Section[], base: string) => call<WorkView>('PUT', `/api/works/${id}/outline`, { sections, base }),
   koma: (id: string, scene: string, n: number, orig: string, text: string) => call<WorkView>('PUT', `/api/works/${id}/koma/${scene}/${n}`, { orig, text }),
   proposals: (id: string, patch: Partial<Proposals>) => call<WorkView>('PATCH', `/api/works/${id}/proposals`, patch),
   paste: (id: string) => call<{ text: string }>('GET', `/api/works/${id}/paste`),

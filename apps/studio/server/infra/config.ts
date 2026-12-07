@@ -25,9 +25,9 @@ export const CLAUDE_BIN = process.env.HOKUCHI_CLAUDE_BIN ?? 'claude'
 export const FABLE = process.env.HOKUCHI_STUDIO_FABLE ?? 'claude-fable-5-2'
 /** Gemini を呼ぶコマンド (Antigravity の CLI)。launchd は PATH を引き継がないので絶対パスで持つ */
 export const AGY_BIN = process.env.HOKUCHI_AGY_BIN ?? join(homedir(), '.local/bin/agy')
-/** 日本語を見てもらうモデルと、中身の抜けを見てもらうモデル */
+/** 日本語を見てもらうモデルと、中身の抜けを見てもらうモデル。名前は入れ替わる (2026-12 に argon が無くなっていた)。一覧は agy models */
 export const GEMINI_WORDS = process.env.HOKUCHI_STUDIO_GEMINI_WORDS ?? 'gemini-4-hydrogen-medium'
-export const GEMINI_THINK = process.env.HOKUCHI_STUDIO_GEMINI_THINK ?? 'gemini-4-argon-medium'
+export const GEMINI_THINK = process.env.HOKUCHI_STUDIO_GEMINI_THINK ?? 'gemini-4-neon-medium'
 
 export const places = {
   works: join(PRIVATE, 'works'),

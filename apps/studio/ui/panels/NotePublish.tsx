@@ -6,7 +6,6 @@ import { Button, Field, FieldLabel, Input, SelectableTag, TagGroup, toast } from
 import { api, fileUrl } from '../lib/api'
 import type { WorkCtx } from '../pages/Work'
 import { Choice, Frame, Section, LinkButton } from './common'
-import { Readers } from './Readers'
 
 export function NotePublish({ ctx }: { ctx: WorkCtx }) {
   const p = ctx.view.proposals
@@ -51,17 +50,6 @@ export function NotePublish({ ctx }: { ctx: WorkCtx }) {
         </form>
       }
     >
-      {ctx.view.work.linkCandidates?.length ? (
-        <Section title="公開済みの記事と結ぶ" hint="旧 studio から移した作品です。同じ名前の記事が複数あるので、どれがこの作品かを選んでください">
-          <div className="flex flex-wrap gap-2">
-            {ctx.view.work.linkCandidates.map((d) => (
-              <Button key={d} variant="secondary" onClick={() => void ctx.press('link-archive', { dir: d })}>
-                {d} と結ぶ
-              </Button>
-            ))}
-          </div>
-        </Section>
-      ) : null}
       <Section title="タイトル" hint="先頭 25 字に核を置く">
         <Choice name="タイトル" options={p.title ?? []} value={title} picked={p.picked?.title} rows={1} onChange={(v) => void ctx.press('choose-title', { title: v })} />
         <p className="text-sm text-fg-muted tabular-nums">
@@ -141,7 +129,6 @@ export function NotePublish({ ctx }: { ctx: WorkCtx }) {
           </>
         )}
       </Section>
-      <Readers ctx={ctx} />
     </Frame>
   )
 }

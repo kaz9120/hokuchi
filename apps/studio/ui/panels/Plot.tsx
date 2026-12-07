@@ -1,0 +1,169 @@
+// プロットの面。誰に、どの問いで届けるかを選ぶ。案は条件を満たすものだけで、順位は付けない。選んだ案は、その場で直せる
+import { Check } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Field, FieldLabel, Input, Textarea, ToggleGroup, ToggleGroupItem, cn } from 'takibi-design-system'
+import type { EventInfo, Plot, Scope } from '../../shared/types'
+import type { WorkCtx } from '../pages/Work'
+import { Asks } from './Asks'
+import { Advance, Frame, Section, waitingNote } from './common'
+import { useDraft } from './useDraft'
+import { useDesign, WordField } from './words'
+
+export function PlotPanel({ ctx }: { ctx: WorkCtx }) {
+  const { work, proposals: p } = ctx.view
+  const talk = work.kind === 'talk'
+  const plots = p.plots ?? []
+  const key = JSON.stringify(plots)
+  const [at, setAt] = useState<number | null>(null)
+  const [plot, setPlot] = useState<Plot | null>(work.decided.plot ?? null)
+  const [event, setEvent] = useDraft<EventInfo>(p.event, work.decided.event, {})
+  const [scope, setScope] = useDraft<Scope>(p.scope, work.decided.scope, 'internal')
+  const [dir, setDir] = useDraft<string>(p.talkDir, work.talk?.dir, '')
+  const pick = (i: number) => {
+    setAt(i)
+    setPlot(plots[i])
+  }
+  // Claude が案を書き直したら、選んでいた番号の新しい案に合わせる。話した内容から選ばれたと分かるときは、それを選ぶ
+  useEffect(() => {
+    const i = p.picked?.plot ?? at
+    if (i !== null && i !== undefined && plots[i]) pick(i)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, p.picked?.plot])
+  return (
+    <Frame
+      ctx={ctx}
+      title="プロット"
+      lead="誰に、どの問いで届けるかを選びます。いちばん書きたいものを選んでください"
+      footer={<Advance ctx={ctx} action="decide-plot" label={talk ? 'このプロットで絵コンテへ' : 'このプロットで書く'} disabled={!plot} hint={plot ? undefined : '問いを選ぶと進めます'} payload={() => ({ decided: { plot, event, scope }, talkDir: dir })} />}
+    >
+      <Section title="問い" hint={plots.length ? `${plots.length}つとも条件を満たすと Claude が見たものです。並び順に意味はありません` : (waitingNote(ctx) ?? '条件を満たす問いが、まだありません')}>
+        <div className="flex flex-col gap-2" role="radiogroup" aria-label="問い">
+          {plots.map((x, i) => {
+            const on = i === at
+            return (
+              <button
+                type="button"
+                key={i}
+                role="radio"
+                aria-checked={on}
+                onClick={() => pick(i)}
+                className={cn('motion-press-surface flex items-start gap-3 rounded-lg border px-4 py-3 text-left', on ? 'border-brand bg-brand-soft' : 'border-line-subtle bg-surface-raised hover:border-line-strong')}
+              >
+                <span className={cn('mt-1.5 flex size-4 shrink-0 items-center justify-center rounded-full border', on ? 'border-brand bg-brand text-fg-on-brand' : 'border-line-strong')}>{on && <Check className="size-3" aria-hidden />}</span>
+                <span className="flex min-w-0 flex-col gap-1.5">
+                  <span className="text-lg font-semibold text-fg-strong">{x.question}</span>
+                  <span className="text-sm text-fg-muted">届けたい人: {x.reader?.who}</span>
+                  <span className="text-sm text-fg-muted">終わり: {x.ending}</span>
+                </span>
+              </button>
+            )
+          })}
+        </div>
+        <Conditions />
+      </Section>
+      <Asks ctx={ctx} title={plots.length ? 'まだ無い話' : '問いを立てるのに足りない話'} />
+      {plot && <PlotForm plot={plot} set={setPlot} />}
+      {talk && (
+        <Section title="場">
+          <div className="grid gap-3 md:grid-cols-2">
+            <Field>
+              <FieldLabel>イベント</FieldLabel>
+              <Input value={event.name ?? ''} onChange={(e) => setEvent({ ...event, name: e.target.value })} />
+            </Field>
+            <Field>
+              <FieldLabel>イベントのページ</FieldLabel>
+              <Input value={event.url ?? ''} onChange={(e) => setEvent({ ...event, url: e.target.value })} placeholder="https://" />
+            </Field>
+            <Field>
+              <FieldLabel>発表する日</FieldLabel>
+              <Input type="date" value={event.date ?? ''} onChange={(e) => setEvent({ ...event, date: e.target.value })} />
+            </Field>
+            <Field>
+              <FieldLabel>持ち時間（分）</FieldLabel>
+              <Input type="number" value={event.minutes ?? ''} onChange={(e) => setEvent({ ...event, minutes: Number(e.target.value) || undefined })} />
+            </Field>
+          </div>
+          <ToggleGroup variant="segmented" size="sm" value={[scope]} onValueChange={(v) => v[0] && setScope(v[0] as Scope)} aria-label="公開範囲">
+            <ToggleGroupItem value="internal">社内</ToggleGroupItem>
+            <ToggleGroupItem value="public">公開（slides.y-kaz.com）</ToggleGroupItem>
+          </ToggleGroup>
+          <Field>
+            <FieldLabel>フォルダの名前（日付_タグ_演題。発表の URL は日付とタグから作られます）</FieldLabel>
+            <Input value={dir} disabled={!!work.talk?.dir} onChange={(e) => setDir(e.target.value)} placeholder="2027_01_08_burikaigi_演題" className="font-mono" />
+          </Field>
+        </Section>
+      )}
+    </Frame>
+  )
+}
+
+/** よい問いの 5 つの条件。design/words.yaml から出す */
+function Conditions() {
+  const d = useDesign()
+  if (!d) return null
+  return (
+    <details className="text-sm text-fg-muted">
+      <summary className="cursor-pointer hover:text-fg">よい問いの {d.conditions.length}つの条件</summary>
+      <ol className="mt-2 flex list-decimal flex-col gap-1.5 pl-5">
+        {d.conditions.map((c) => (
+          <li key={c.name}>
+            <span className="text-fg">{c.name}</span>: {c.check}（防ぎたいこと: {c.prevent}）
+          </li>
+        ))}
+      </ol>
+    </details>
+  )
+}
+
+function PlotForm({ plot: p, set }: { plot: Plot; set: (p: Plot) => void }) {
+  const move = (k: keyof Plot['move'], label: string) => (
+    <label className="grid items-start gap-2 text-sm text-fg-muted md:grid-cols-[6rem_1fr]">
+      <span className="md:pt-2">{label}</span>
+      <Textarea rows={1} value={p.move?.[k] ?? ''} onChange={(e) => set({ ...p, move: { ...p.move, [k]: e.target.value } })} />
+    </label>
+  )
+  return (
+    <Section title="選んだプロット" hint="記事は、ここに書いたことだけから書かれます。その場で直せます">
+      <WordField id="question">
+        <Textarea rows={2} value={p.question} onChange={(e) => set({ ...p, question: e.target.value })} />
+      </WordField>
+      <WordField id="reader">
+        <Textarea rows={2} value={p.reader?.who ?? ''} onChange={(e) => set({ ...p, reader: { ...p.reader, who: e.target.value } })} />
+      </WordField>
+      <div className="grid gap-3 md:grid-cols-2">
+        <Field>
+          <FieldLabel>すでに知っていること</FieldLabel>
+          <Textarea rows={2} value={p.reader?.knows ?? ''} onChange={(e) => set({ ...p, reader: { ...p.reader, knows: e.target.value } })} />
+        </Field>
+        <Field>
+          <FieldLabel>いま引っかかっていること</FieldLabel>
+          <Textarea rows={2} value={p.reader?.stuck ?? ''} onChange={(e) => set({ ...p, reader: { ...p.reader, stuck: e.target.value } })} />
+        </Field>
+      </div>
+      <WordField id="opening">
+        <Textarea rows={2} value={p.opening} onChange={(e) => set({ ...p, opening: e.target.value })} />
+      </WordField>
+      <WordField id="move">
+        <div className="flex flex-col gap-2">
+          {move('before', '前')}
+          {move('event', 'あったこと')}
+          {move('after', '後')}
+        </div>
+      </WordField>
+      <WordField id="ending">
+        <Textarea rows={2} value={p.ending} onChange={(e) => set({ ...p, ending: e.target.value })} />
+      </WordField>
+      <WordField id="path" label="通り道（1行に1つ、3つまで）">
+        <Textarea rows={3} value={(p.path ?? []).join('\n')} onChange={(e) => set({ ...p, path: e.target.value.split('\n') })} />
+      </WordField>
+      <Field>
+        <FieldLabel>置くもの（背景・リンク・画像。1行に1つ）</FieldLabel>
+        <Textarea rows={3} value={(p.put ?? []).join('\n')} onChange={(e) => set({ ...p, put: e.target.value.split('\n') })} />
+      </Field>
+      <Field>
+        <FieldLabel>重さ</FieldLabel>
+        <Input value={p.weight ?? ''} onChange={(e) => set({ ...p, weight: e.target.value })} placeholder="軽い記事。使っている道具を紹介するくらい" />
+      </Field>
+    </Section>
+  )
+}

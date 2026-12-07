@@ -1,9 +1,10 @@
-// 右の面に共通の部品。面の枠・進むボタン・伝えたいことを直す案の帯・候補のカード
+// 右の面に共通の部品。面の枠・進むボタン・候補のカード
 import { Check, MessageSquarePlus } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { Button, Callout, CalloutDescription, CalloutTitle, Heading, Input, Textarea, buttonVariants, cn } from 'takibi-design-system'
+import { Button, Heading, Input, Textarea, buttonVariants, cn } from 'takibi-design-system'
 import type { Anchor, Option } from '../../shared/types'
 import type { WorkCtx } from '../pages/Work'
+import { AskReview, ChooseFindings } from './Review'
 
 export function Frame({ title, lead, children, footer, ctx }: { title: string; lead?: string; children: ReactNode; footer?: ReactNode; ctx: WorkCtx }) {
   return (
@@ -14,11 +15,12 @@ export function Frame({ title, lead, children, footer, ctx }: { title: string; l
         </Heading>
         {lead && <p className="text-base text-fg-muted">{lead}</p>}
       </div>
-      <CoreRevision ctx={ctx} />
+      <ChooseFindings ctx={ctx} />
       <TrashList ctx={ctx} />
       <fieldset disabled={ctx.locked} className="flex min-w-0 flex-col gap-8">
         {children}
       </fieldset>
+      <AskReview ctx={ctx} />
       {footer && <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t border-line-subtle bg-surface/95 px-4 py-3 backdrop-blur md:-mx-8 md:px-8">{footer}</div>}
     </div>
   )
@@ -36,67 +38,6 @@ export function Section({ title, hint, children, action }: { title: string; hint
       </div>
       {children}
     </section>
-  )
-}
-
-/** どのステップでも、Claude が「伝えたいことを直す案」を出したら上に出す */
-function CoreRevision({ ctx }: { ctx: WorkCtx }) {
-  // 確定の前は、直す案を候補のカードに並べる (NotePlan の withRevision)
-  const raw = ctx.view.work.step === 'core' ? undefined : ctx.view.proposals.coreRevision
-  const rev = raw?.text && raw.text !== ctx.view.work.decided.core ? raw : undefined
-  const outline = ctx.view.proposals.outlineRevision
-  const map = ctx.view.work.step === 'outline' ? undefined : ctx.view.proposals.mapRevision
-  if (!rev?.text && !outline?.length && !map?.length) return null
-  return (
-    <div className="flex flex-col gap-3">
-      {rev?.text && (
-        <Callout variant="warning">
-          <CalloutTitle>伝えたいことを直す案</CalloutTitle>
-          <CalloutDescription>
-            <p className="text-fg-muted">いま: {ctx.view.work.decided.core ?? '未定'}</p>
-            <p className="mt-1 text-base font-medium text-fg-strong">{rev.text}</p>
-            {rev.note && <p className="mt-1 text-sm text-fg-muted">{rev.note}</p>}
-            <Button size="sm" className="mt-3" disabled={ctx.locked} onClick={() => void ctx.press('revise-core', { core: rev.text })}>
-              伝えたいことをこれに変える
-            </Button>
-          </CalloutDescription>
-        </Callout>
-      )}
-      {map?.length ? (
-        <Callout variant="warning">
-          <CalloutTitle>構成（メッセージマップ）を直す案</CalloutTitle>
-          <CalloutDescription>
-            <ol className="mt-1 list-decimal pl-5 text-sm">
-              {map.map((r, i) => (
-                <li key={i}>
-                  {r.chapter}（{r.weight}）: {r.understand}
-                </li>
-              ))}
-            </ol>
-            <Button size="sm" className="mt-3" disabled={ctx.locked} onClick={() => void ctx.press('accept-map')}>
-              構成をこれに変える
-            </Button>
-          </CalloutDescription>
-        </Callout>
-      ) : null}
-      {outline?.length ? (
-        <Callout variant="warning">
-          <CalloutTitle>構成を直す案</CalloutTitle>
-          <CalloutDescription>
-            <ol className="mt-1 list-decimal pl-5 text-sm">
-              {outline.map((s, i) => (
-                <li key={i}>
-                  {s.title}（{s.grain === '密' ? '厚く書く' : '短く通る'}・{s.budget}字）: {s.point}
-                </li>
-              ))}
-            </ol>
-            <Button size="sm" className="mt-3" disabled={ctx.locked} onClick={() => void ctx.press('accept-outline')}>
-              構成をこれに変える
-            </Button>
-          </CalloutDescription>
-        </Callout>
-      ) : null}
-    </div>
   )
 }
 
@@ -179,11 +120,11 @@ export function Advance({ ctx, action, label, disabled, payload, hint }: { ctx: 
   const [busy, setBusy] = useState(false)
   return (
     <>
-      {hint && <span className="text-sm text-fg-muted">{hint}</span>}
+      {(ctx.view.state === 'choosing' || hint) && <span className="text-sm text-fg-muted">{ctx.view.state === 'choosing' ? '上の指摘を選び終えると進めます' : hint}</span>}
       <Button
         className="ml-auto"
         size="lg"
-        disabled={ctx.locked || disabled || busy}
+        disabled={ctx.locked || ctx.view.state === 'choosing' || disabled || busy}
         status={busy ? 'loading' : 'idle'}
         onClick={async () => {
           setBusy(true)

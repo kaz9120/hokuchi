@@ -1,19 +1,23 @@
-// 画面は寿命で分ける。やること (いま決める)・作品 (作る)・積み上げ (見返す)・ネタ帳 (溜める)
-import { Flame, Library, Lightbulb, ListTodo } from 'lucide-react'
+// 画面は寿命で分ける。やること (いま決める)・作品 (作る)・原案 (溜めて育てる)・シリーズ (長く追う)・防ぎたいこと (書き方を育てる)・積み上げ (見返す)
+import { Flame, Library, ListTodo, Milestone, ShieldAlert, Sprout } from 'lucide-react'
 import { useEffect } from 'react'
 import { ThemeToggle } from 'takibi-design-system'
 import { NotifyButton, useTurnNotifications } from './components/Notifier'
 import { api, useEvents, useLoad } from './lib/api'
 import { link, usePath } from './lib/router'
 import { Home } from './pages/Home'
-import { NetaPage } from './pages/Neta'
+import { Genans } from './pages/Genans'
+import { PreventPage } from './pages/Prevent'
+import { SeriesPage } from './pages/Series'
 import { Shelf } from './pages/Shelf'
 import { WorkPage } from './pages/Work'
 
 const tabs = [
   { path: '/', label: 'やること', Icon: ListTodo },
+  { path: '/genans', label: '原案', Icon: Sprout },
+  { path: '/series', label: 'シリーズ', Icon: Milestone },
+  { path: '/prevent', label: '防ぎたいこと', Icon: ShieldAlert },
   { path: '/shelf', label: '積み上げ', Icon: Library },
-  { path: '/neta', label: 'ネタ帳', Icon: Lightbulb },
 ]
 
 export function App() {
@@ -40,8 +44,8 @@ export function App() {
               return (
                 <a key={to} {...link(to)} aria-label={label} aria-current={active ? 'page' : undefined} className={`motion-press flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm ${active ? 'bg-surface-hover text-fg-strong' : 'text-fg-muted hover:bg-surface-hover hover:text-fg'}`}>
                   <Icon className="size-4" aria-hidden />
-                  {/* 狭い画面では 3 つとも見えるように、文字を隠してアイコンだけにする */}
-                  <span className="hidden sm:inline">{label}</span>
+                  {/* 狭い画面では全部見えるように、文字を隠してアイコンだけにする */}
+                  <span className="hidden md:inline">{label}</span>
                   {to === '/' && todo > 0 && <span className="rounded-full bg-brand px-1.5 text-xs font-semibold tabular-nums text-fg-on-brand">{todo}</span>}
                 </a>
               )
@@ -54,7 +58,7 @@ export function App() {
         </div>
       </header>
       <main className="min-h-0 flex-1">
-        {work ? <WorkPage id={work} /> : path === '/shelf' ? <Shelf /> : path === '/neta' ? <NetaPage onChange={home.reload} /> : <Home data={home.data} error={home.error} reload={home.reload} />}
+        {work ? <WorkPage id={work} /> : path === '/shelf' ? <Shelf /> : path === '/genans' ? <Genans onChange={home.reload} /> : path === '/series' ? <SeriesPage /> : path === '/prevent' ? <PreventPage /> : <Home data={home.data} error={home.error} reload={home.reload} />}
       </main>
     </div>
   )

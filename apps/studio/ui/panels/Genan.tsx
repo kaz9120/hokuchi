@@ -1,0 +1,104 @@
+// 原案の面。見方と支える話を読み、その場で直すか話して直す。決めたら、ここから記事や発表を作る
+import { Plus, Trash2 } from 'lucide-react'
+import { Button, Textarea, ToggleGroup, ToggleGroupItem } from 'takibi-design-system'
+import type { Genan } from '../../shared/types'
+import { api, useLoad } from '../lib/api'
+import type { WorkCtx } from '../pages/Work'
+import { Asks } from './Asks'
+import { Advance, Frame, PointButton, Section, waitingNote } from './common'
+import { Made } from './Made'
+import { useDraft } from './useDraft'
+import { WordField } from './words'
+
+export function GenanPanel({ ctx }: { ctx: WorkCtx }) {
+  const { work, proposals, state } = ctx.view
+  const decided = state === 'decided'
+  const [g, set] = useDraft<Genan>(proposals.genan, work.decided.genan, { view: '', stories: [] })
+  const ready = !!g.view.trim() && g.stories.some((s) => s.text.trim())
+  return (
+    <Frame
+      ctx={ctx}
+      title="原案"
+      lead={decided ? '決まった原案です。話を足すと、また開きます' : 'あなたの見方と、それを支える話です。記事や発表は、ここから作ります'}
+      footer={decided ? undefined : <Advance ctx={ctx} action="decide-genan" label="この原案で決める" disabled={!ready} hint={ready ? undefined : '見方が 1 文と、支える話が 1 つあると決められます'} payload={() => ({ decided: { genan: g } })} />}
+    >
+      {decided && <Made ctx={ctx} />}
+      {decided ? (
+        <article className="flex flex-col gap-4">
+          <p className="text-xl leading-9 font-semibold text-fg-strong">{g.view}</p>
+          <ul className="flex flex-col gap-3">
+            {g.stories.map((s, i) => (
+              <li key={i} className="border-l-2 border-line-subtle pl-3 leading-8 text-fg">
+                {s.text}
+              </li>
+            ))}
+          </ul>
+        </article>
+      ) : (
+        <Edit ctx={ctx} g={g} set={set} />
+      )}
+      {g.conflicts?.length ? (
+        <Section title="食い違う話" hint="どちらが正しいか、どう変わったかを話すと、まとまります">
+          <ul className="list-disc pl-5 text-fg">
+            {g.conflicts.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
+      {!decided && <Asks ctx={ctx} />}
+      {!decided && <Made ctx={ctx} />}
+      <SeriesPick ctx={ctx} />
+    </Frame>
+  )
+}
+
+function Edit({ ctx, g, set }: { ctx: WorkCtx; g: Genan; set: (g: Genan) => void }) {
+  return (
+    <>
+      <WordField id="view">
+        <Textarea rows={2} value={g.view} onChange={(e) => set({ ...g, view: e.target.value })} className="text-lg font-medium" placeholder={waitingNote(ctx) ?? '話すと、Claude が 1 文にまとめます'} />
+      </WordField>
+      <Section title="支える話" hint="いつ、何をして、どうなったか">
+        <ul className="flex flex-col gap-3">
+          {g.stories.map((s, i) => (
+            <li key={i} className="group flex flex-col gap-1 border-l-2 border-line-subtle pl-3">
+              <div className="flex items-start gap-1">
+                <Textarea rows={2} value={s.text} onChange={(e) => set({ ...g, stories: g.stories.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })} aria-label={`支える話 ${i + 1}`} />
+                <Button variant="ghost" size="icon-sm" aria-label={`支える話 ${i + 1} を消す`} onClick={() => set({ ...g, stories: g.stories.filter((_, j) => j !== i) })}>
+                    <Trash2 aria-hidden />
+                </Button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-sm text-fg-subtle">
+                {s.from && <span>出どころ: {s.from}</span>}
+                <PointButton ctx={ctx} anchor={{ ref: `story:${i}`, label: `支える話 ${i + 1}`, quote: s.text.slice(0, 30) }} />
+              </div>
+            </li>
+          ))}
+        </ul>
+        <Button variant="ghost" size="sm" className="self-start" onClick={() => set({ ...g, stories: [...g.stories, { text: '' }] })}>
+          <Plus aria-hidden />
+          話を足す
+        </Button>
+      </Section>
+    </>
+  )
+}
+
+function SeriesPick({ ctx }: { ctx: WorkCtx }) {
+  const { data } = useLoad(api.series, [])
+  if (!data?.length) return null
+  const cur = ctx.view.work.series ?? ''
+  return (
+    <Section title="シリーズ" hint="答えがまだ出ていない、大きな問いの一部なら選びます">
+      <ToggleGroup value={[cur || 'none']} onValueChange={(v) => v[0] && void ctx.press('set-series', { series: v[0] === 'none' ? '' : v[0] })} aria-label="シリーズ" size="sm">
+        <ToggleGroupItem value="none">単独</ToggleGroupItem>
+        {data.map((s) => (
+          <ToggleGroupItem key={s.id} value={s.id}>
+            {s.name}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    </Section>
+  )
+}

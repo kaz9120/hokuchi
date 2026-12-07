@@ -49,7 +49,7 @@ export const TABLE: Record<Event, Record<State, Cell>> = {
     reading: { to: ['checking'] },
     checking: { never: 'もう頼んでいます' },
     choosing: { never: '先に出た指摘を選んでください' },
-    decided: { to: ['checking'] },
+    decided: { to: ['checking'], when: '原案のとき。出した記事・発表・予告編は、出したあとに直さないので断る' },
     dropped: { never: 'やめた作品です。話すと再開します' },
   },
   chose: {
@@ -62,7 +62,7 @@ export const TABLE: Record<Event, Record<State, Cell>> = {
   },
   decide: {
     making: { never: 'Claude が作業中です。終わってから決めてください' },
-    reading: { to: ['decided'], when: '決めるのに要る欄がそろっているとき。足りなければ、足りない欄を示す' },
+    reading: { to: ['decided', 'making', 'reading'], when: '決めるのに要る欄がそろっているとき。足りなければ、足りない欄を示す。原案は決まって終わる。ほかは次のステップに進み、Claude がつくり始めるか、話者の番になる' },
     checking: { never: '確認を止めてから決めてください' },
     choosing: { never: '先に出た指摘を選んでください。すべて見送ることもできます' },
     decided: { never: 'もう決まっています' },
@@ -81,7 +81,7 @@ export const TABLE: Record<Event, Record<State, Cell>> = {
     reading: { to: ['dropped'] },
     checking: { to: ['dropped'], does: 'AI も止める' },
     choosing: { to: ['dropped'] },
-    decided: { to: ['dropped'], when: 'ここから何も作っていないとき。作っていれば、出どころとして残す' },
+    decided: { to: ['dropped'], when: 'ここから何も作っていない原案のとき。作っていれば出どころとして残し、出したものもやめられない' },
     dropped: { never: 'もうやめています' },
   },
   made: {

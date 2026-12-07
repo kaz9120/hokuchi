@@ -88,7 +88,11 @@ function planOf(work: Work, by: Reviewer, target: string): Plan {
   const step = work.step
   const what = NAME[step]
   const plot = work.decided.plot
-  const normal = (answer: any) => ({ findings: clean(answer, target) })
+  const normal = (answer: any) => {
+    // 形の違う答えを「指摘なし」と取り違えない
+    if (!Array.isArray(answer?.findings)) throw new Error(`答えの形が違います: ${JSON.stringify(answer).slice(0, 200)}`)
+    return { findings: clean(answer, target) }
+  }
   if (by === 'facts') {
     const prompt = `次の「${what}」を、話者が話した記録と照らしてください。挙げるのは次の 2 つだけです。文章の良し悪しは見ません。
 

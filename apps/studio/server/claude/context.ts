@@ -7,7 +7,7 @@ import type { Change, Step, Work } from '../../shared/types.ts'
 import { KIND_LABEL, STEP_LABEL } from '../../shared/types.ts'
 import { PRIVATE, places, repoRoot, shownDir } from '../infra/config.ts'
 import { designText } from '../store/design.ts'
-import { chatFile, genanMaterialFile, materialFile, materialOfStep, proposalsFile, readChat, readGenanMaterial, readMaterial, reviewFile, runsFile, workDir, workFile } from '../store/works.ts'
+import { chatFile, genanMaterialFile, listWorkIds, materialFile, materialOfStep, proposalsFile, readChat, readGenanMaterial, readMaterial, readWork, reviewFile, runsFile, workDir, workFile } from '../store/works.ts'
 import { noteDir, talkDirOf } from '../store/places.ts'
 
 /** 材料ファイルを全文で渡す上限。超えたら頭を落として、ファイルを読むよう伝える */
@@ -113,6 +113,12 @@ export function readDenyOf(work: Work, step: Step | 'shipped'): string[] {
   if (work.kind === 'note' && step === 'draft') {
     const deny = [workFile(work.id), materialFile(work.id), genanMaterialFile(work.id), chatFile(work.id), runsFile(work.id), reviewFile(work.id), join(workDir(work.id), 'reviews.jsonl'), join(workDir(work.id), 'plots.yaml'), join(workDir(work.id), 'history') + '/', join(workDir(work.id), 'queue.json'), places.neta + '/']
     if (existsSync(places.works)) for (const e of readdirSync(places.works, { withFileTypes: true })) if (e.isDirectory() && e.name !== work.id) deny.push(join(places.works, e.name) + '/')
+    // 同じ原案から作った発表の絵コンテにも、話したことの全文がある
+    for (const id of listWorkIds()) {
+      const w = readWork(id).work
+      const dir = w.kind === 'talk' && w.from && w.from === work.from ? talkDirOf(w) : null
+      if (dir) deny.push(dir + '/')
+    }
     return deny
   }
   if (work.kind !== 'talk' || (step !== 'slides' && step !== 'present')) return []

@@ -128,64 +128,97 @@ test('表: すべてのマスに、行き先か、起きない理由がある。
   for (const st of states.filter((s) => STATES[s].turn === 'ai')) assert.ok(!refusal(st, 'failed') && !refusal(st, 'stop'), `${st} は失敗と中止を受ける`)
 })
 
-test('表: 話者が起こすイベントを、サーバで全部のマスに起こし、表の行き先になるか、表の理由で断るかを確かめる', async () => {
-  const finding = { by: 'fable' as const, at: 'x', step: 'genan' as const, findings: [{ id: 'f1', rule: '見方', problem: '一般論' }] }
-  const into: Record<string, () => Promise<string>> = {
-    reading: async () => {
-      const id = studio.start('読む番')
-      await idle(id)
-      return id
+test('表: 話者が起こすイベントを、原案・記事のプロットと原稿・予告編の全部のマスで起こし、表の行き先になるか、表の理由で断るかを確かめる', async () => {
+  const T = { to: '記事', action: '読む', fact: '事実', leave: '問い', form: 'x' as const, text: '文' }
+  const src = await genan()
+  const shippedNote = studio.make(src, 'note')
+  await idle(shippedNote)
+  const out = (id: string) => updateWork(id, (w) => {
+    w.shipped = { at: '2026-12-10T00:00:00Z', by: w.kind === 'trailer' ? 'posted' : 'note' }
+    w.recorded = true
+  })
+  out(shippedNote)
+  const flows: Record<string, { open: () => Promise<string>; decide: [string, unknown]; wait: (id: string) => void }> = {
+    原案: { open: async () => studio.start('まとめて'), decide: ['decide-genan', {}], wait: (id) => writeProposals(id, (p) => (p.genan = { view: '#待つ', stories: [{ text: 'x' }] })) },
+    プロット: { open: async () => studio.make(src, 'note'), decide: ['decide-plot', { decided: { plot: PLOT } }], wait: (id) => writeProposals(id, (p) => (p.plots = [{ ...PLOT, question: '#待つ' }])) },
+    原稿: {
+      open: async () => {
+        const id = studio.make(src, 'note')
+        await idle(id)
+        await studio.press(id, 'decide-plot', { decided: { plot: PLOT } })
+        return id
+      },
+      decide: ['to-publish', {}],
+      wait: (id) => writeFileSync(join(PRIVATE, 'notes', readWork(id).work.note!.slug, 'index.md'), '---\ntitle: x\n---\n\n#待つ\n'),
     },
-    making: async () => {
-      const id = studio.start('つくる番 #待つ')
-      return id
-    },
-    checking: async () => {
-      const id = studio.start('確かめる番')
-      await idle(id)
-      writeProposals(id, (p) => (p.genan = { view: '#待つ', stories: [{ text: 'x' }] }))
-      await studio.press(id, 'review', { by: 'fable' })
-      return id
-    },
-    choosing: async () => {
-      const id = studio.start('選ぶ番')
-      await idle(id)
-      writeReview(id, finding)
-      return id
-    },
-    decided: () => genan(),
-    dropped: async () => {
-      const id = studio.start('やめる番')
-      await idle(id)
-      await studio.press(id, 'drop')
-      return id
-    },
+    予告編: { open: async () => studio.make(shippedNote, 'trailer'), decide: ['decide-trailer', { decided: { trailer: T } }], wait: (id) => writeProposals(id, (p) => (p.trailers = [{ ...T, text: '#待つ' }])) },
   }
-  const fire: Record<string, (id: string) => unknown> = {
-    talk: (id) => studio.say(id, { text: '話を足す' }),
-    review: (id) => studio.press(id, 'review', { by: 'fable' }),
-    chose: (id) => studio.press(id, 'choose-findings', { take: ['f1'] }),
-    decide: (id) => studio.press(id, 'decide-genan'),
-    stop: (id) => studio.stop(id),
-    drop: (id) => studio.press(id, 'drop'),
-  }
-  for (const [st, make] of Object.entries(into))
-    for (const [ev, go] of Object.entries(fire)) {
-      const id = await make()
-      const at = `${ev} × ${st}`
-      assert.equal(studio.state(readWork(id).work), st, at)
-      const cell = TABLE[ev as 'talk'][st as 'reading']
-      if ('never' in cell) await assert.rejects(async () => go(id), (e: Error) => e.message === cell.never, at)
-      else {
-        await go(id)
-        // 止めるときだけ、プロセスが終わるのを待つ。ほかは押した直後の状態を見る (待つと、次の状態に進んでから見てしまう)
-        const end = Date.now() + (ev === 'stop' ? 8000 : 0)
-        while (!cell.to.includes(studio.state(readWork(id).work)) && Date.now() < end) await new Promise((r) => setTimeout(r, 20))
-        assert.ok(cell.to.includes(studio.state(readWork(id).work)), `${at} → ${studio.state(readWork(id).work)}`)
-      }
-      if (['making', 'checking'].includes(studio.state(readWork(id).work))) studio.stop(id)
-      await idle(id, 15000)
+  for (const [name, flow] of Object.entries(flows)) {
+    const read = async () => {
+      const id = await flow.open()
+      await idle(id)
+      return id
     }
+    const into: Record<string, () => Promise<string>> = {
+      reading: read,
+      making: async () => {
+        const id = await read()
+        studio.say(id, { text: '#待つ' })
+        return id
+      },
+      checking: async () => {
+        const id = await read()
+        flow.wait(id)
+        await studio.press(id, 'review', { by: 'fable' })
+        return id
+      },
+      choosing: async () => {
+        const id = await read()
+        writeReview(id, { by: 'fable', at: 'x', step: readWork(id).work.step, findings: [{ id: 'f1', rule: '見方', problem: '一般論' }] })
+        return id
+      },
+      decided: async () => {
+        const id = await read()
+        if (name === '原案') await studio.press(id, 'decide-genan')
+        else out(id)
+        return id
+      },
+      dropped: async () => {
+        const id = await read()
+        await studio.press(id, 'drop')
+        return id
+      },
+    }
+    const fire: Record<string, (id: string) => unknown> = {
+      talk: (id) => studio.say(id, { text: '話を足す' }),
+      review: (id) => studio.press(id, 'review', { by: 'fable' }),
+      chose: (id) => studio.press(id, 'choose-findings', { take: ['f1'] }),
+      decide: (id) => studio.press(id, ...flow.decide),
+      stop: (id) => studio.stop(id),
+      drop: (id) => studio.press(id, 'drop'),
+    }
+    for (const [st, make] of Object.entries(into))
+      for (const [ev, go] of Object.entries(fire)) {
+        const id = await make()
+        const at = `${name}: ${ev} × ${st}`
+        const now = () => studio.state(readWork(id).work)
+        assert.equal(now(), st, at)
+        const cell = TABLE[ev as 'talk'][st as 'reading']
+        // 出したものは、表の when のとおり「見てもらう」と「やめる」を断る。決める操作は、もう画面にもサーバにも無い
+        const gone = st === 'decided' && name !== '原案' && ['review', 'drop', 'decide'].includes(ev)
+        if (gone) await assert.rejects(async () => go(id), at)
+        else if ('never' in cell) await assert.rejects(async () => go(id), (e: Error) => e.message === cell.never, at)
+        else {
+          await go(id)
+          // 止めるときだけ、プロセスが終わるのを待つ。ほかは押した直後の状態を見る (待つと、次の状態に進んでから見てしまう)
+          const end = Date.now() + (ev === 'stop' ? 8000 : 0)
+          while (!cell.to.includes(now()) && Date.now() < end) await new Promise((r) => setTimeout(r, 20))
+          assert.ok(cell.to.includes(now()), `${at} → ${now()}`)
+        }
+        if (['making', 'checking'].includes(now())) studio.stop(id)
+        await idle(id, 15000)
+      }
+  }
 })
 
 test('原案は、見方と支える話がそろわないと決められない。話を足すと開き直り、前に決めた中身は残る', async () => {
@@ -237,6 +270,12 @@ test('記事の書き手には、プロットだけを渡す。話した記録�
   for (const f of ['material.md', 'genan.md', 'chat.jsonl', 'work.yaml', 'plots.yaml']) assert.ok(deny.includes(join(PRIVATE, 'works', id, f)), f)
   assert.ok(deny.includes(join(PRIVATE, 'works', w.from!) + '/'), '元の原案の作品')
   assert.ok(!deny.includes(join(PRIVATE, 'works', id, 'proposals.yaml')), '候補のファイルは読める')
+  // 同じ原案から作った発表の絵コンテも読ませない
+  const sib = studio.make(w.from!, 'talk')
+  await idle(sib)
+  await studio.press(sib, 'decide-plot', { decided: { plot: PLOT, scope: 'internal' }, talkDir: '2026_12_29_y_同じ原案' })
+  await idle(sib)
+  assert.ok(readDenyOf(w, 'draft').includes(join(PRIVATE, 'talks', '2026_12_29_y_同じ原案') + '/'))
   // 原稿の段で話したことは渡す
   studio.say(id, { text: '原稿を読んで話した直し' })
   await idle(id)

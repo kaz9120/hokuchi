@@ -34,7 +34,8 @@ if (proposals) {
   else {
     const body = /いまのステップ: 原案/.test(system) && !/^genan:/m.test(cur) ? 'genan:\n  view: 道具が合うかは、仕事のやり方で変わる\n  stories:\n    - text: 11月に再開した\n      from: 最初の話\n' : ''
     const plots = /いまのステップ: プロット/.test(system) && !/^plots:/m.test(cur) ? 'plots:\n  - reader: {who: 読む人}\n    question: なぜ\n    opening: 出だし\n    move: {before: a, event: b, after: c}\n    ending: 終わり\n' : ''
-    writeFileSync(proposals, `${cur}\n${body}${plots}ask: {kind: choose, text: 候補を選ぶ}\n`)
+    const trailers = /いまのステップ: 予告編/.test(system) && !/^trailers:/m.test(cur) ? 'trailers:\n  - {to: 記事, action: 読む, fact: 事実, leave: 問い, form: x, text: 文}\n' : ''
+    writeFileSync(proposals, `${cur}\n${body}${plots}${trailers}ask: {kind: choose, text: 候補を選ぶ}\n`)
   }
 }
 out({ type: 'result', subtype: 'success', is_error: false, result: '候補を書きました。', total_cost_usd: 0.01, session_id: session })

@@ -1,0 +1,95 @@
+{
+  "id": 195668712,
+  "key": "nc32bd40b2a0e",
+  "slug": "slug-nc32bd40b2a0e",
+  "type": "TextNote",
+  "status": "published",
+  "format": "4.0",
+  "name": "AIがいる前提なら、発表の準備で何をするべきか",
+  "description": "",
+  "body": "<p name=\"8931a7a9-f3cb-43d0-b9c5-fae8667b81a2\" id=\"8931a7a9-f3cb-43d0-b9c5-fae8667b81a2\"><a href=\"https://adventar.org/calendars/13016\" target=\"_blank\" rel=\"nofollow noopener\">横浜北部ソフトウェアエンジニアの集い Advent Calendar 2026</a> の 7 日目の記事です。</p><figure name=\"9f3eef88-864c-42a5-844f-883a27e8aa20\" id=\"9f3eef88-864c-42a5-844f-883a27e8aa20\"><img src=\"https://assets.st-note.com/img/1796602303-HGTBA43ysFYmWbep1atDirQv.png\" alt=\"\" width=\"620\" height=\"433\"><figcaption></figcaption></figure><p name=\"e6a532f5-ea30-4242-a51b-0b2a99ac0f7b\" id=\"e6a532f5-ea30-4242-a51b-0b2a99ac0f7b\">3月のイベントで「AIでスライドを作る技術」という発表をしました。</p><figure name=\"3bfbce81-c1d0-48b6-af31-48cf31492379\" id=\"3bfbce81-c1d0-48b6-af31-48cf31492379\" data-src=\"https://www.docswell.com/s/kyamamoto9120/Z4NQ66-2026-03-25-190000\" data-identifier=\"null\" embedded-service=\"oembed\" embedded-content-key=\"emb0272a8b120b8\"> \n \n \n\n \n \n \n<a href=\"https://www.docswell.com/\" target=\"_blank\" rel=\"nofollow noopener\">\nwww.docswell.com\n</a>\n \n \n</figure><p name=\"639df1ac-a26c-4d3b-b8f5-63a43f716bbd\" id=\"639df1ac-a26c-4d3b-b8f5-63a43f716bbd\">当時はスライドの全ページを AI に画像として生成させていました。2月の note に書いた方法です。</p><figure name=\"aee6c73f-a38f-40fb-9038-4bc9a5b14785\" id=\"aee6c73f-a38f-40fb-9038-4bc9a5b14785\" data-src=\"https://note.com/kyamamoto9120/n/nb6c17646c6e0\" data-identifier=\"nb6c17646c6e0\" embedded-service=\"note\" embedded-content-key=\"embe11dcce50e11\">\n</figure><p name=\"d098fa65-fff4-4e7e-a845-203843c33ab4\" id=\"d098fa65-fff4-4e7e-a845-203843c33ab4\">あれから作り方は大きく変わりました。いまは画像生成をやめて、プレゼンテーションツールを自分で作っています。</p><h2 name=\"542d915c-dc73-4ea4-a16b-b445e8244dfe\" id=\"542d915c-dc73-4ea4-a16b-b445e8244dfe\">ロゴの位置は決まっているはずなのに</h2><p name=\"fdba09c9-ab48-4865-9966-b67a274acfba\" id=\"fdba09c9-ab48-4865-9966-b67a274acfba\">画像生成でもある程度うまくはいっていましたが、細かなところの調整に時間がかかりました。ロゴの位置がズレてしまうなど、本質的ではない調整も多かったです。</p><p name=\"b594537b-4e11-4170-9aea-20894d9991bc\" id=\"b594537b-4e11-4170-9aea-20894d9991bc\">ロゴの位置は決定論的なはずなのに、なぜ非決定論的なツールに依存しているんだろう。そう思って、ロゴの位置も含めてスライドをすべて自前でレンダリングするツールを7月に作りました。</p><p name=\"47ecbee8-ce55-4102-a95a-7c14442aae1e\" id=\"47ecbee8-ce55-4102-a95a-7c14442aae1e\">最初に作ったツールも、とても良いものでした。でも、新しさを感じなかったのです。AI と少し協業しやすくなっただけで、既存のプレゼンテーションツールの劣化版のように見えました。</p><p name=\"d44b083d-be56-4502-b572-f595c5d687f8\" id=\"d44b083d-be56-4502-b572-f595c5d687f8\">もっと振り切って、AI 時代のツールとして作り込みたい。そう考えて、10月には「<strong>AI がいる前提なら、発表の準備で何をするべきか</strong>」という問いを立てて作り直し始めました。</p><h2 name=\"c1e330d4-94e4-409b-bfc0-04a52b3fb995\" id=\"c1e330d4-94e4-409b-bfc0-04a52b3fb995\">スライドの前に AI と絵コンテを作る</h2><p name=\"4382b6e9-2c52-42df-8e56-e5cb198cd5cf\" id=\"4382b6e9-2c52-42df-8e56-e5cb198cd5cf\">作り直したツールはこちらです。</p><figure name=\"a1c95cf9-1cf3-47c5-aff9-b6c2cdaa34dd\" id=\"a1c95cf9-1cf3-47c5-aff9-b6c2cdaa34dd\"><img src=\"https://assets.st-note.com/img/1796602215-G6FDglnkWsti0To1EY5f3zKS.png\" alt=\"\" width=\"620\" height=\"413\"><figcaption></figcaption></figure><p name=\"434bc330-f017-4e14-8613-f08b03478e0d\" id=\"434bc330-f017-4e14-8613-f08b03478e0d\">人間が行うのは、スライド作りではなく AI との会話です。</p><p name=\"52d2dd1a-6bda-4705-aaa2-1d372cb7bd19\" id=\"52d2dd1a-6bda-4705-aaa2-1d372cb7bd19\">思いついたことを音声入力で話すと AI が伝えたいことの候補を出してくれます。それに対して私がまた口頭でフィードバックする。伝えたいことが決まったら、構成、絵コンテの順に進めていきます。</p><p name=\"1b13c735-8544-4507-b13d-f0bd8112faaf\" id=\"1b13c735-8544-4507-b13d-f0bd8112faaf\">絵コンテができたら、聴衆役の AI に読んでもらいます。10月末の KomeKaigi 2026 で話した「AIに任せられるのは、磨いてきたものだけ」の準備では、4 回読んでもらいました。</p><p name=\"37117ef6-cf8a-4b8e-b8b1-ea171b2c8ebb\" id=\"37117ef6-cf8a-4b8e-b8b1-ea171b2c8ebb\">スライドは、絵コンテが固まってから AI がコードで書きます。話に合わせて図を動かすこともできます。</p><h2 name=\"b28e3dbf-d4d1-4591-a6fb-576187d5af1c\" id=\"b28e3dbf-d4d1-4591-a6fb-576187d5af1c\">公開した資料を AI にも届ける</h2><p name=\"b9a37c3f-54fb-471a-9d0a-b568dabc3a97\" id=\"b9a37c3f-54fb-471a-9d0a-b568dabc3a97\">AI がいる前提で考えると、発表が終わった後の届け方も変わります。公開用の画面には「テキストをコピー」のボタンを付けました。</p><figure name=\"b2fe7f9a-1bcf-4159-8483-922695c0560e\" id=\"b2fe7f9a-1bcf-4159-8483-922695c0560e\"><img src=\"https://assets.st-note.com/img/1796602253-dyh5rC9Suxc7KMvwGoNWnRle.png\" alt=\"\" width=\"620\" height=\"426\"><figcaption></figcaption></figure><p name=\"c33528ba-ea67-49a2-ac28-40107b8d958f\" id=\"c33528ba-ea67-49a2-ac28-40107b8d958f\">押すと、スライドの文字だけでなく、口頭の補足も含めた全文をコピーできます。これからはスライドを人が読むだけでなく、AI に読ませたくなる場面が増えると考えています。そのとき、図や画像のまま渡すより、テキストで渡したほうが分かりやすく伝わります。</p><p name=\"5bda661c-f405-4dbc-b9d6-067af7d67fc9\" id=\"5bda661c-f405-4dbc-b9d6-067af7d67fc9\">いずれは発表資料を公開しているサイト全体を MCP サーバーにしたいです。「あんな発表があったはず」と思ったときに、AI が探して「この発表でこう言っていた」と答えてくれる。そんなこともできるかもしれません。</p><h2 name=\"c3b31bf2-4f3e-48b6-8a8b-3764a1c686e7\" id=\"c3b31bf2-4f3e-48b6-8a8b-3764a1c686e7\">評判は良さそう</h2><p name=\"b9db11d8-ecb8-48ed-974e-de010901dd0a\" id=\"b9db11d8-ecb8-48ed-974e-de010901dd0a\">11月の MOSH Tech Meetup #6 で発表したときです。このツールで作ったスライドで、将棋 AI の話をしました。</p><figure name=\"70cf77b1-3072-4146-a44c-31fb6c9f49ad\" id=\"70cf77b1-3072-4146-a44c-31fb6c9f49ad\" data-src=\"https://slides.y-kaz.com/2026-11-25-mosh/\" data-identifier=\"null\" embedded-service=\"external-article\" embedded-content-key=\"emb24e8a2b943cc\"> \n<a href=\"https://slides.y-kaz.com/2026-11-25-mosh/\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong>\n将棋 × エンジニアリング = 世界コンピュータ将棋選手権\n</strong>\n<em>\n世界コンピュータ将棋選手権では、決勝の 8 枠に 1 年届かせるだけで精一杯です。0.5 差で決勝を逃した私の 2015\n</em>\n<em>\nslides.y-kaz.com\n</em>\n</a><a href=\"https://slides.y-kaz.com/2026-11-25-mosh/\" rel=\"nofollow noopener\" target=\"_blank\"></a>\n\n \n</figure><p name=\"dcf8b559-de69-4224-8255-14f67460a72f\" id=\"dcf8b559-de69-4224-8255-14f67460a72f\">後日公開したスライドが評判良く、なぜこんなに反響があるのか不思議なくらいでした。しばらくはこの方法でスライドを作ってみようと思います。</p>",
+  "separator": null,
+  "publish_at": "2026-12-07T09:29:10.000+09:00",
+  "created_at": "2026-12-07T09:08:36.000+09:00",
+  "note_url": "https://note.com/kyamamoto9120/n/nc32bd40b2a0e",
+  "price": 0,
+  "is_limited": false,
+  "is_trial": false,
+  "eyecatch": "https://assets.st-note.com/production/uploads/images/345921851/rectangle_large_type_2_1adb6926e4730733a81f0ef2fc724403.png?fit=bounds&quality=85&width=1280",
+  "eyecatch_alt": "見出し画像",
+  "eyecatch_width": 1920,
+  "eyecatch_height": 1005,
+  "hashtags": [
+    "#エンジニア",
+    "#アドベントカレンダー",
+    "#プレゼンテーション",
+    "#スライド作成",
+    "#横浜北部ソフトウェアエンジニアの集い"
+  ],
+  "pictures": [
+    {
+      "caption": null,
+      "key": "1796602303-HGTBA43ysFYmWbep1atDirQv",
+      "url": "https://assets.st-note.com/img/1796602303-HGTBA43ysFYmWbep1atDirQv.png",
+      "thumbnail_url": "https://assets.st-note.com/img/1796602303-HGTBA43ysFYmWbep1atDirQv.png",
+      "alt": "画像1",
+      "width": null,
+      "height": null,
+      "index": 0
+    },
+    {
+      "caption": null,
+      "key": "1796602215-G6FDglnkWsti0To1EY5f3zKS",
+      "url": "https://assets.st-note.com/img/1796602215-G6FDglnkWsti0To1EY5f3zKS.png",
+      "thumbnail_url": "https://assets.st-note.com/img/1796602215-G6FDglnkWsti0To1EY5f3zKS.png",
+      "alt": "画像2",
+      "width": null,
+      "height": null,
+      "index": 1
+    },
+    {
+      "caption": null,
+      "key": "1796602253-dyh5rC9Suxc7KMvwGoNWnRle",
+      "url": "https://assets.st-note.com/img/1796602253-dyh5rC9Suxc7KMvwGoNWnRle.png",
+      "thumbnail_url": "https://assets.st-note.com/img/1796602253-dyh5rC9Suxc7KMvwGoNWnRle.png",
+      "alt": "画像3",
+      "width": null,
+      "height": null,
+      "index": 2
+    }
+  ],
+  "embedded_contents": [
+    {
+      "key": "emb0272a8b120b8",
+      "url": "https://www.docswell.com/s/kyamamoto9120/Z4NQ66-2026-03-25-190000",
+      "service": "oembed",
+      "identifier": null,
+      "caption": null,
+      "html_for_embed": "<span><div class=\"fude-iframe-oembed-widget\" style=\"width: 100%;\">\n<div class=\"fude-iframe-oembed-widget__wrap\" style=\"padding-bottom: 56%;\">\n<div class=\"fude-iframe-oembed-widget__inner\">\n<iframe allow=\"clipboard-write\" allowtransparency=\"true\" class=\"fude-iframe-oembed-widget__iframe\" frameborder=\"0\" scrolling=\"no\" src=\"https://www.docswell.com/slide/Z4NQ66/embed\"></iframe>\n</div>\n</div>\n<div class=\"fude-iframe-oembed-widget__domain\">\n<a class=\"fude-iframe-oembed-widget__link\" href=\"https://www.docswell.com/\" target=\"_blank\">\nwww.docswell.com\n</a>\n</div>\n</div>\n</span>",
+      "html_for_display": null
+    },
+    {
+      "key": "embe11dcce50e11",
+      "url": "https://note.com/kyamamoto9120/n/nb6c17646c6e0",
+      "service": "note",
+      "identifier": "nb6c17646c6e0",
+      "caption": null,
+      "html_for_embed": "<iframe class=\"note-embed\" height=\"210\" scrolling=\"no\" src=\"https://note.com/embed/notes/nb6c17646c6e0\" style=\"border: 0; display: block; max-width: 99%; width: 494px; padding: 0px; margin: 10px 0px; position: static; visibility: visible;\"></iframe>\n",
+      "html_for_display": null
+    },
+    {
+      "key": "emb24e8a2b943cc",
+      "url": "https://slides.y-kaz.com/2026-11-25-mosh/",
+      "service": "external-article",
+      "identifier": null,
+      "caption": null,
+      "html_for_embed": "<span><div class=\"external-article-widget\">\n<a href=\"https://slides.y-kaz.com/2026-11-25-mosh/\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong class=\"external-article-widget-title\">\n将棋 × エンジニアリング = 世界コンピュータ将棋選手権\n</strong>\n<em class=\"external-article-widget-description\">\n世界コンピュータ将棋選手権では、決勝の 8 枠に 1 年届かせるだけで精一杯です。0.5 差で決勝を逃した私の 2015\n</em>\n<em class=\"external-article-widget-url\">\nslides.y-kaz.com\n</em>\n</a><a class=\"external-article-widget-image\" href=\"https://slides.y-kaz.com/2026-11-25-mosh/\" rel=\"nofollow noopener\" style=\"background-image: url('https://assets.st-note.com/production/uploads/ext/93e959d4fec488fa3cfb52a012244f2f8a343d159e87350469a01e139a5b.png?x-type=ogp');\" target=\"_blank\"></a>\n\n</div>\n</span>",
+      "html_for_display": null
+    }
+  ],
+  "user": {
+    "urlname": "kyamamoto9120",
+    "nickname": "山本一将｜焚き火を愛するエンジニア"
+  },
+  "_fetched_at": "2026-12-07T01:13:01.500Z"
+}

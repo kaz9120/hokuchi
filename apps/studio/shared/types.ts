@@ -46,6 +46,8 @@ export type Plot = {
   move: { before: string; event: string; after: string }
   ending: string
   path?: string[]
+  /** 記事の重さ。「使っている道具を紹介するくらい」のように、長さと力の入れ方を 1 行で書く */
+  weight?: string
   /** 記事や発表に置く背景・リンク・画像 */
   put?: string[]
   /** 元になった支える話 */

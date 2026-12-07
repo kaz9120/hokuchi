@@ -4,7 +4,7 @@
 //   node .claude/skills/crafting-presentation/scripts/rehearse.mjs <トークのフォルダ> [--voice <id>] [--speed <倍率>]
 //
 // 先に `bun run check <トーク>` を回して out/states/ を作っておく。出力は次の 2 つ。
-//   out/rehearsal.mp4  通しの動画。話者・Gemini・聴衆役に見せる
+//   out/rehearsal.mp4  通しの動画。話者・Gemini に見せる
 //   out/rehearsal.md   状態ごとの開始時刻・画面・話すことの一覧。動画を見られない読み手に渡す
 //
 // 動きは入らない (状態ごとの静止画)。見たいのは、話の流れ・1 状態の長さ・画面と話の食い違いで、

@@ -2,12 +2,13 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join, normalize, sep } from 'node:path'
 import type { Studio } from '../flow/service.ts'
-import { addNeta, listNeta, readNeta, trashNeta } from '../flow/service.ts'
-import { personasList, readersOf } from '../flow/reads.ts'
+import { addNeta, commitDesign, listNeta, readNeta, trashNeta } from '../flow/service.ts'
 import { places, repoRoot } from '../infra/config.ts'
 import { notFound } from '../infra/errors.ts'
 import { subscribe } from '../infra/events.ts'
 import { eyecatchOf, pasteText } from '../media/notes.ts'
+import { editPrevent, readDesign } from '../store/design.ts'
+import { saveSeries } from '../store/series.ts'
 import { assetsDirOf, noteDir } from '../store/places.ts'
 import { isWork, readWork, workDir } from '../store/works.ts'
 import { createRouter, HANDLED, sendFile } from './router.ts'
@@ -35,11 +36,29 @@ export function routes(studio: Studio, sessions: Sessions) {
   })
 
   r.post('/api/works', async ({ body }) => {
-    const b = await body<{ kind: 'note' | 'talk'; text: string; files?: { name: string; data: string }[]; seed?: string }>()
-    return { id: studio.start(b.kind === 'talk' ? 'talk' : 'note', b.text ?? '', b.files ?? [], b.seed) }
+    const b = await body<{ text: string; files?: { name: string; data: string }[]; seed?: string }>()
+    return { id: studio.start(b.text ?? '', b.files ?? [], b.seed) }
   })
   r.get('/api/works/:id', ({ params }) => studio.view(need(params.id)))
-  r.post('/api/works/:id/derive', ({ params }) => ({ id: studio.derive(params.id) }))
+  r.post('/api/works/:id/make', async ({ params, body }) => {
+    const b = await body()
+    return { id: studio.make(need(params.id), b.kind, String(b.text ?? ''), b.files ?? []) }
+  })
+  r.get('/api/genans', () => studio.genans())
+  r.get('/api/series', () => studio.series())
+  r.put('/api/series', async ({ body }) => saveSeries(await body()))
+  r.get('/api/design', () => readDesign())
+  r.post('/api/prevent', async ({ body }) => {
+    studio.savePrevent(await body())
+    return readDesign()
+  })
+  /** 直す (item あり) か、消す (item が null)。key は画面が読んだときの「防ぎたいこと」の文 */
+  r.put('/api/prevent', async ({ body }) => {
+    const b = await body()
+    editPrevent(String(b.key ?? ''), b.item ?? null)
+    commitDesign(b.item ? `防ぎたいことの「${b.item.prevent}」を修正` : `防ぎたいことから「${b.key}」を削除`)
+    return readDesign()
+  })
   r.post('/api/works/:id/say', async ({ params, body }) => {
     const b = await body()
     studio.say(need(params.id), { text: String(b.text ?? ''), files: b.files ?? [], anchors: b.anchors ?? [], mode: b.mode === 'interrupt' ? 'interrupt' : 'after' })
@@ -56,11 +75,6 @@ export function routes(studio: Studio, sessions: Sessions) {
   r.put('/api/works/:id/paragraphs/:n', async ({ params, body }) => {
     const b = await body()
     studio.editParagraph(need(params.id), Number(params.n), String(b.text ?? ''), String(b.base ?? ''))
-    return studio.view(params.id)
-  })
-  r.put('/api/works/:id/outline', async ({ params, body }) => {
-    const b = await body()
-    studio.editOutline(need(params.id), b.sections ?? [], String(b.base ?? ''))
     return studio.view(params.id)
   })
   r.put('/api/works/:id/koma/:scene/:n', async ({ params, body }) => {
@@ -113,10 +127,6 @@ export function routes(studio: Studio, sessions: Sessions) {
     return HANDLED
   })
 
-  r.get('/api/personas', () => personasList().map((p: any) => ({ id: p.id, name: p.name, label: p.label, who: p.who })))
-  /** この作品で選べる読み手。企画で決めた読者・聴衆を先頭に並べる */
-  r.get('/api/works/:id/personas', ({ params }) => personasList(readWork(need(params.id)).work).map((p: any) => ({ id: p.id, name: p.name, label: p.label, who: p.who, decided: p.id.startsWith('decided:') })))
-  r.get('/api/works/:id/readers', ({ params }) => readersOf(readWork(need(params.id)).work))
   /** サイトの組み立てが見た目の変化で止まったときの、前後の画像 (apps/slides/.snapshots/_diff/) */
   r.get('/api/site-diff', () => {
     // build.mjs はトークごとのフォルダに前後の画像を置く (_diff/<トーク>/<状態>.before.png・.after.png)。前・後の順に並べる

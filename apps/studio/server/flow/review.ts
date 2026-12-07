@@ -1,0 +1,251 @@
+// レビュー役。話者が「見てもらう」を押したときに 1 人だけ呼び、指摘を同じ形で受け取る。採るか見送るかは話者が選ぶ。
+// 点数と順位は返させない。「もっと良く」とは頼まず、何を渡し、何に外れていたら挙げるかを決めて頼む (定義は design/)
+import type { Reviewer } from '../../shared/flow.ts'
+import type { Plot, Proposals, Review, ReviewFinding, Step, Trailer, Work } from '../../shared/types.ts'
+import { FORM_LABEL } from '../../shared/types.ts'
+import { askClaude, askGemini, type Asking } from '../infra/ask.ts'
+import { FABLE, GEMINI_THINK, GEMINI_WORDS, MODEL } from '../infra/config.ts'
+import { invalid } from '../infra/errors.ts'
+import { readText, yamlText } from '../infra/files.ts'
+import { draftFile, parseDraft } from '../media/notes.ts'
+import { boardFile } from '../media/talks.ts'
+import { designText } from '../store/design.ts'
+import { talkDirOf } from '../store/places.ts'
+import { readGenanMaterial, readMaterial, readProposals } from '../store/works.ts'
+
+/** ステップごとに頼めるレビュー役。スライドの見た目は話者の目で見る */
+export const REVIEWERS_OF: Partial<Record<Step, Reviewer[]>> = {
+  genan: ['facts', 'fable', 'gemini'],
+  plot: ['blind', 'fable'],
+  draft: ['facts', 'blind', 'fable', 'gemini'],
+  storyboard: ['facts', 'blind', 'fable', 'gemini'],
+  trailer: ['blind', 'fable', 'gemini'],
+}
+
+const NAME: Record<Step, string> = { genan: '原案', plot: 'プロット', draft: '記事の本文', publish: '記事の本文', storyboard: '発表の絵コンテ', slides: 'スライド', present: 'スライド', trailer: '予告編', deliver: '予告編' }
+
+/** 見てもらう中身。まだ無ければ空 */
+export function targetOf(work: Work, p: Proposals = readProposals(work.id).proposals): string {
+  switch (work.step) {
+    case 'genan':
+      return p.genan ? yamlText(p.genan) : work.decided.genan ? yamlText(work.decided.genan) : ''
+    case 'plot':
+      return (p.plots ?? []).map((x, i) => `# 案 ${i + 1}\n${yamlText(x)}`).join('\n')
+    case 'draft': {
+      const { meta, body } = parseDraft((work.note?.slug && readText(draftFile(work.note.slug))) || '')
+      return body.trim() ? `題: ${meta.title ?? ''}\n\n${body.trim()}` : ''
+    }
+    case 'storyboard': {
+      const dir = talkDirOf(work)
+      return (dir && readText(boardFile(dir))) || ''
+    }
+    case 'trailer':
+      return (p.trailers ?? []).map((x, i) => `# 案 ${i + 1} (${FORM_LABEL[x.form] ?? x.form})\n${yamlText(x)}`).join('\n')
+    default:
+      return ''
+  }
+}
+
+/** 話した記録。原案から始めたものは、写した原案の記録と、この作品で話したこと */
+export const sourcesOf = (work: Work) => [readGenanMaterial(work.id), readMaterial(work.id)].filter(Boolean).join('\n\n')
+
+const RETURN = `答えは次の JSON だけにしてください。前後に説明やコードブロックを付けないでください。挙げるものが無ければ findings を空にします。無理に挙げないでください。
+{"findings":[{"where":"どこか (案 1、見出し、シーンの名前など)","quote":"外れている文の引用 (原文のまま、60 字まで)","rule":"外れている定義か、防ぎたいことの名前","problem":"何が外れているかを 1〜2 文","fix":"直す案を 1 つ"}]}`
+
+const clean = (raw: any, target: string): ReviewFinding[] => {
+  const flat = (s: string) => s.replace(/\s+/g, '')
+  const body = flat(target)
+  return (Array.isArray(raw?.findings) ? raw.findings : [])
+    .slice(0, 12)
+    .map((f: any, i: number) => {
+      const quote = String(f.quote ?? '').trim()
+      return {
+        id: `f${i + 1}`,
+        where: String(f.where ?? '').trim() || undefined,
+        // 本文に無い引用は出さない (レビュー役が作った文を、話者が本文だと思わないように)
+        quote: quote && body.includes(flat(quote)) ? quote : undefined,
+        rule: String(f.rule ?? '').trim() || '指摘',
+        problem: String(f.problem ?? '').trim(),
+        fix: String(f.fix ?? '').trim() || undefined,
+      }
+    })
+    .filter((f: ReviewFinding) => f.problem)
+}
+
+/** 段に関わる定義と、防ぎたいこと */
+function rulesOf(step: Step): string {
+  if (step === 'genan') return designText(['原案'], ['原案'])
+  if (step === 'plot') return designText(['プロット'], ['プロット'])
+  if (step === 'trailer') return designText(['予告編'], ['予告編'])
+  return designText([], ['本文'])
+}
+
+const plotText = (p?: Plot) => (p ? `\n# プロット (この本編の設計)\n${yamlText(p)}` : '')
+
+type Plan = { ask: () => Asking; read: (answer: any) => Pick<Review, 'findings' | 'note'> }
+
+function planOf(work: Work, by: Reviewer, target: string): Plan {
+  const step = work.step
+  const what = NAME[step]
+  const plot = work.decided.plot
+  const normal = (answer: any) => ({ findings: clean(answer, target) })
+  if (by === 'facts') {
+    const prompt = `次の「${what}」を、話者が話した記録と照らしてください。挙げるのは次の 2 つだけです。文章の良し悪しは見ません。
+
+1. 記録に出どころの無い事実・描写・数字・気持ち・理由・教訓
+2. 話者の推量や留保 (「〜と思う」「〜かもしれない」「〜気がする」) を、言い切りに強めた所
+
+記録は声で話したものなので、誤変換があります。言い回しが違うだけのものと、複数の発言を 1 文にまとめたものは挙げません。
+
+${RETURN}
+
+# 話した記録
+${sourcesOf(work)}
+${step === 'genan' ? '' : plotText(plot)}
+
+# ${what}
+${target}`
+    return { ask: () => askClaude(prompt, MODEL, '照らし合わせ'), read: normal }
+  }
+  if (by === 'blind') return blindPlan(work, target)
+  if (by === 'fable') {
+    const prompt = `次の「${what}」を、下の${step === 'draft' || step === 'storyboard' ? '「防ぎたいこと」' : '定義と「防ぎたいこと」'}に照らして、崩しにいってください。
+${step === 'plot' ? '問いは、5 つの条件を 1 つずつ確かめます。条件 4 は、書き手を別の人に替えた文を実際に作ってみて、同じ答えになるかで見ます。条件 5 は、その問いが人数を増やすために前提を下げていないかも見ます。\n' : ''}「見つけ方」のとおりに確かめ、外れている所だけを挙げてください。好みや、もっと良くする案は挙げません。点数と順位は付けません。案が複数あっても、どれが良いかは書きません。
+
+${RETURN}
+
+${rulesOf(step)}
+${work.decided.genan ? `\n# 原案\n${yamlText(work.decided.genan)}` : ''}${step === 'draft' || step === 'storyboard' || step === 'trailer' ? plotText(plot) : ''}
+
+# ${what}
+${target}`
+    return { ask: () => askClaude(prompt, FABLE, 'Fable'), read: normal }
+  }
+  // gemini: 原案は抜けている見方を、ほかは日本語を見てもらう
+  if (step === 'genan') {
+    const prompt = `あなたは編集者です。次の「原案」は、話者の見方と、それを支える話をまとめたものです。記事や発表のもとになります。
+
+話者の見方を変えたり、足したりしないでください。挙げるのは次の 2 つだけです。
+1. この見方に反対する人が最初に言うことのうち、原案が答えていないもの
+2. 話と話の間で、理由が抜けている所
+
+fix には、話者に聞く質問を 1 つ書きます。
+
+${RETURN}
+
+# 原案
+${target}`
+    return { ask: () => askGemini(prompt, GEMINI_THINK, 'Gemini'), read: normal }
+  }
+  const prompt = `あなたは日本語の編集者です。次の「${what}」は、話者の名前で${step === 'trailer' ? ' X などに' : step === 'storyboard' ? '話す発表の台本と画面の言葉として' : ' note に'}出ます。
+
+挙げるのは次の 2 つだけです。
+1. 日本人が普段書かない言い回し (AI らしい言い方、直訳、大げさな言葉)
+2. 2 回読まないと分からない文${step === 'storyboard' ? '。話すこと (> の行) は、耳で 1 回聞いて分からない文' : ''}
+
+事実・数字・固有名詞・言い切りの強さは変えません。fix には、その文を書き直した文をそのまま書きます。
+
+${RETURN}
+
+# ${what}
+${target}`
+  return { ask: () => askGemini(prompt, GEMINI_WORDS, 'Gemini'), read: normal }
+}
+
+/** 問いと答えを隠して読ませ、読み取ったことを話者に見せる。合っているかは話者が決める */
+function blindPlan(work: Work, target: string): Plan {
+  const s = (v: unknown) => String(v ?? '').trim()
+  const p = readProposals(work.id).proposals
+  if (work.step === 'plot') {
+    const plots = p.plots ?? []
+    const prompt = `次の文は、それぞれ別の記事や発表の出だしです。続きは読めません。1 つずつ、読んだ直後に浮かんだ疑問を 3 つ、疑問文で書いてください。浮かばなければ少なくてかまいません。
+
+${plots.map((x, i) => `# ${i + 1}\n読む人: ${x.reader?.who ?? ''}\n出だし: ${x.opening}`).join('\n\n')}
+
+答えは次の JSON だけにしてください。
+{"items":[{"n":1,"questions":["…","…","…"]}]}`
+    return {
+      ask: () => askClaude(prompt, MODEL, '事情を知らない AI'),
+      read: (a) => ({
+        note: '「はじまり」だけを読ませました。浮かんだ疑問の 1 つが案の問いと同じ意味なら見送り、無ければ直すに回してください',
+        findings: plots.map((x, i) => ({
+          id: `f${i + 1}`,
+          where: `案 ${i + 1}`,
+          quote: x.opening,
+          rule: 'はじまり',
+          problem: `浮かんだ疑問: ${(a?.items?.find((y: any) => Number(y.n) === i + 1)?.questions ?? []).map((q: unknown, j: number) => `${j + 1}. ${s(q)}`).join(' ') || '何も浮かばなかった'}`,
+          fix: `この案の問い: ${x.question}`,
+        })),
+      }),
+    }
+  }
+  if (work.step === 'trailer') {
+    const list: Trailer[] = p.trailers ?? []
+    const prompt = `X のタイムラインで、次の投稿が流れてきました。書いた人のことは知りません。1 つずつ答えてください。
+
+${list.map((t, i) => `# ${i + 1}\n${t.text}`).join('\n\n')}
+
+答えは次の JSON だけにしてください。
+{"items":[{"n":1,"happened":"何が起きた話だと思ったか","wonder":"何が気になったか。気にならなければ空","next":"次に何をすればいいと思ったか"}]}`
+    return {
+      ask: () => askClaude(prompt, MODEL, '事情を知らない AI'),
+      read: (a) => ({
+        note: '投稿の文だけを読ませました。決めた 4 つと意味が合っていれば見送り、ずれていれば直すに回してください',
+        findings: list.map((t, i) => {
+          const y = a?.items?.find((z: any) => Number(z.n) === i + 1) ?? {}
+          return { id: `f${i + 1}`, where: `案 ${i + 1}`, rule: '伝わったこと', problem: `起きたこと: ${s(y.happened)} / 気になったこと: ${s(y.wonder) || 'なし'} / 次にすること: ${s(y.next)}`, fix: `決めたこと: ${t.fact} / ${t.leave} / ${t.action}` }
+        }),
+      }),
+    }
+  }
+  const plot = work.decided.plot
+  const talk = work.step === 'storyboard'
+  // 絵コンテの頭には中核の問いと答えが書いてあるので、最初の章 (## ) から後ろだけを読ませる
+  const body = talk ? target.slice(Math.max(0, target.search(/^## /m))).replace(/^(伝えること|前から受けるもの|粗密|中核)[:：].*$/gm, '') : target
+  const prompt = `${talk ? '次は、ある発表の画面の言葉と、話すこと (> の行) です。会場で 1 回だけ聞いたものとして' : '次は、ある記事です。スマートフォンで上から 1 回だけ読んだものとして'}答えてください。書いた人のことは知りません。書いていないことを推測で補わないでください。
+
+1. question: この${talk ? '発表' : '記事'}は、どんな疑問に答えるものだったか。疑問文 1 つ
+2. answer: その疑問に、何と答えていたか。1 文。答えていなければ空
+3. lost: 話が分からなくなった所と、飛ばして読んだ所。原文のままの引用と理由。5 つまで
+
+答えは次の JSON だけにしてください。
+{"question":"…","answer":"…","lost":[{"quote":"…","why":"…"}]}
+
+# ${talk ? '発表' : '記事'}
+${body}`
+  return {
+    ask: () => askClaude(prompt, MODEL, '事情を知らない AI'),
+    read: (a) => ({
+      note: 'プロットを見せずに読ませました。1 つ目は、読み取られた疑問と答えがプロットと合っていれば見送ってください',
+      findings: [
+        { id: 'f0', rule: '問いと答え', problem: `読み取られた疑問: ${s(a?.question) || 'なし'} / 答え: ${s(a?.answer) || '答えていない'}`, fix: plot ? `プロットの問い: ${plot.question} / 終わり: ${plot.ending}` : undefined },
+        ...clean({ findings: (a?.lost ?? []).map((l: any) => ({ quote: l.quote, rule: '分からなくなった所', problem: l.why })) }, target),
+      ],
+    }),
+  }
+}
+
+/** 頼む。止めるための stop を返す */
+export function startReview(work: Work, by: Reviewer): { done: Promise<Review & { costUsd: number }>; stop: () => void } {
+  if (!REVIEWERS_OF[work.step]?.includes(by)) throw invalid('このステップでは頼めません')
+  const target = targetOf(work)
+  if (!target.trim()) throw invalid(`見てもらう${NAME[work.step]}がまだありません`)
+  const plan = planOf(work, by, target)
+  const asking = plan.ask()
+  return { stop: asking.stop, done: asking.done.then(({ answer, costUsd }) => ({ by, at: new Date().toISOString(), step: work.step, ...plan.read(answer), costUsd })) }
+}
+
+/** 採った指摘を、会話の Claude への頼みにする */
+export function takenText(review: Review, ids: string[]): string {
+  const list = review.findings.filter((f) => ids.includes(f.id))
+  return `レビューの指摘のうち、話者が採ったものを直して。採らなかった指摘と、ここに無い所は直さない。「直す案」は例なので、そのまま貼らなくてよい。\n\n${list.map((f, i) => `${i + 1}. ${[f.where, f.rule].filter(Boolean).join(' / ')}${f.quote ? `\n   - 箇所:「${f.quote}」` : ''}\n   - 指摘: ${f.problem}${f.fix ? `\n   - 直す案: ${f.fix}` : ''}`).join('\n')}`
+}
+
+/** 本文の数字のうち、話した記録とプロットに無いもの。lint と並べて、いつも出す */
+export function unknownNumbers(work: Work, text: string): string[] {
+  const norm = (s: string) => s.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/(\d),(?=\d{3})/g, '$1')
+  const numbers = (s: string) => norm(s.replace(/https?:\/\/\S+/g, '').replace(/!?\[[^\]]*\]\([^)]*\)/g, '')).match(/\d+(?:\.\d+)?/g) ?? []
+  const known = new Set(numbers([sourcesOf(work), yamlText(work.decided.genan ?? {}), yamlText(work.decided.plot ?? {}), yamlText(work.decided.event ?? {})].join('\n')))
+  return [...new Set(numbers(text))].filter((n) => !known.has(n))
+}
+

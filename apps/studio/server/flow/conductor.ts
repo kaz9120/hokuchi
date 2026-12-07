@@ -4,11 +4,9 @@
 // どう終わっても読めなくなったファイルは写しに戻す。話者が直した所は、返事を終えたときだけ消す。
 // 起動できない・途中で終わったときは 1 回だけやり直す。絵コンテとスライドは、時間切れなら同じセッションで 3 回まで続ける
 import { rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import type { Anchor, Live, Step } from '../../shared/types.ts'
 import { changesText, readDenyOf, systemPrompt, writableOf } from '../claude/context.ts'
 import { startRun, type Run } from '../claude/runner.ts'
-import { noteDir, talkDirOf } from '../store/places.ts'
 import { changedSince, saveStamps } from '../store/stamps.ts'
 import { brokenYaml, sessionCost } from '../store/works.ts'
 import { appendChat, appendRun, openRuns, proposalsFile, queueFile, readProposals, readWork, restoreBroken, snapshot, updateWork, writeProposals } from '../store/works.ts'
@@ -195,9 +193,6 @@ export class Conductor {
       delete p.ask
     })
     const watched = [proposalsFile(id)]
-    if (work.note?.slug) for (const f of ['outline.yaml', 'feedback.yaml', 'readers.yaml']) watched.push(join(noteDir(work.note.slug), f))
-    const talk = talkDirOf(work)
-    if (talk) for (const f of ['feedback.yaml', 'readers.yaml']) watched.push(join(talk, f))
     const snap = snapshot(watched)
     const runId = Math.random().toString(36).slice(2, 10)
     s.live = { state: 'running', text: '', tools: [], startedAt: new Date().toISOString(), queuedText: s.live.queuedText ?? null }

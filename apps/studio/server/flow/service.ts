@@ -1,28 +1,29 @@
-// 話者の操作と、画面に渡す形。状態 × イベントの表 (steps.ts) どおりに作品を動かす。
+// 話者の操作と、画面に渡す形。1 つのステップの中は shared/flow.ts の表、ステップの並びは steps.ts のとおりに作品を動かす。
 // 外に出す操作 (取り込み・記録・push・デプロイ) は、話者が押したときだけここで行う
 import { execFile, execFileSync } from 'node:child_process'
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
 import YAML from 'yaml'
-import type { Anchor, Card, Change, FileChange, HomeView, Kind, Neta, Proposals, Section, ShelfItem, Step, Work, WorkView } from '../../shared/types.ts'
-import { STEPS } from '../../shared/types.ts'
+import { refusal, REVIEWERS, stateOf, type Event, type Reviewer, type State } from '../../shared/flow.ts'
+import type { Anchor, Card, FileChange, Genan, HomeView, Kind, Neta, Plot, Prevent, Proposals, SeriesView, ShelfItem, Step, Trailer, Undelivered, Work, WorkView } from '../../shared/types.ts'
+import { KIND_LABEL, STEPS, STEP_LABEL } from '../../shared/types.ts'
 import { NOTES_CLI, PRIVATE, SITE_BUILD, WRANGLER, gitRoot, places, repoRoot } from '../infra/config.ts'
 import { conflict, invalid } from '../infra/errors.ts'
-import { readText, yamlText } from '../infra/files.ts'
-import { editBlock, ensureDraft, noteView, readOutline, renameDraft, reviseFromArchive, setMeta, writeOutline, existingDraftNames } from '../media/notes.ts'
-import { editNote, siteTalkOf, talkView } from '../media/talks.ts'
+import { readText, writeText, yamlText } from '../infra/files.ts'
+import { draftFile, editBlock, ensureDraft, noteView, renameDraft, reviseFromArchive, setMeta } from '../media/notes.ts'
+import { boardFile, editNote, siteTalkOf, talkView } from '../media/talks.ts'
 import { listArchives } from '../store/archive.ts'
+import { addPrevent } from '../store/design.ts'
+import { listSeries } from '../store/series.ts'
 import { reveal } from '../infra/reveal.ts'
 import { assetsDirOf, noteDir, talkDirOf } from '../store/places.ts'
-import { appendChat, appendMaterial, appendRun, readRuns, costOf, createWork, filesDir, isWork, listWorkIds, madeDir, materialFile, readMaterial, readChat, readProposals, readQueue, readWork, updateWork, workDir, workFile, writeProposals } from '../store/works.ts'
+import { appendChat, appendMaterial, appendRun, closeReview, readRuns, costOf, createWork, filesDir, genanMaterialFile, isWork, listWorkIds, madeDir, readMaterial, readChat, readProposals, readQueue, readReview, readWork, updateWork, workDir, workFile, writeProposals, writeReview } from '../store/works.ts'
 import { Conductor, type Job, type Kept } from './conductor.ts'
-import { cleanLearning } from '../../shared/learning.ts'
-export { cleanLearning }
-import { advanceOf, askOf, choresOf, today, turnOf } from './steps.ts'
+import { advanceOf, askOf, choresOf, isOut, today, turnOf } from './steps.ts'
+import { REVIEWERS_OF, startReview, takenText, unknownNumbers } from './review.ts'
 import { theSite } from '../infra/site.ts'
 import { saveStamps, settle } from '../store/stamps.ts'
-import { read as readByListeners, readSummary, reopen, setReaders } from './reads.ts'
 
 const run = promisify(execFile)
 
@@ -54,16 +55,25 @@ export class Studio {
   private notify: Notify
   constructor(notify: Notify) {
     this.notify = notify
-    this.conductor = new Conductor(
-      (id) => {
-        notify(id)
-        notify('home')
-      },
-      (id, step, ok) => {
-        // 片付けの実行が学びの案を 0 件で終えたら、学びは済んだことにする
-        if (ok && step === 'shipped' && !readProposals(id).proposals.learnings?.length) updateWork(id, (w) => (w.learned = true))
-      },
-    )
+    this.conductor = new Conductor((id) => {
+      notify(id)
+      notify('home')
+    })
+  }
+
+  /** 走っているレビュー。止めたら消し、あとから届いた答えは捨てる */
+  private reviews = new Map<string, { by: Reviewer; stop: () => void }>()
+
+  /** 表 (shared/flow.ts) のどの状態か */
+  state(work: Work): State {
+    const { id } = work
+    return stateOf({ dropped: !!work.dropped, making: this.conductor.busy(id), checking: this.reviews.has(id), findings: !!readReview(id), decided: work.kind === 'genan' ? !!work.settledAt : isOut(work) })
+  }
+
+  /** 表で起きないイベントを断る */
+  private guard(work: Work, event: Event) {
+    const why = refusal(this.state(work), event)
+    if (why) throw conflict(why)
   }
 
   // ---------------------------------------------------------------- 読む
@@ -77,31 +87,99 @@ export class Studio {
     const { proposals } = readProposals(id)
     const live = this.conductor.live(id)
     const serverJob = this.chores.get(id)
-    const running = live.state !== 'idle' || !!serverJob
-    const uncommitted = work.shipped && work.learned && !work.recorded ? this.dirtyFiles(work) : []
-    const chores = choresOf(work, proposals, work.shipped && !work.recorded ? this.dirtyFiles(work).length > 0 : false)
-    const turn = turnOf(work, running, chores)
+    const state = this.state(work)
+    const dirty = isOut(work) && !work.recorded ? this.dirtyFiles(work) : []
+    const chores = choresOf(work, dirty.length > 0)
+    const turn = turnOf(work, state, !!serverJob, chores)
     const lastRun = readRuns(id).filter((r) => r.type === 'end').at(-1)
     const stalled = turn === 'you' && !!lastRun && lastRun.result !== 'done' && lastRun.result !== 'stopped' && readChat(id).at(-1)?.tone === 'error'
-    const ask = serverJob ?? (stalled ? 'Claude の作業が止まりました。続けてもらうか、話しかける' : askOf(work, proposals, turn, chores))
-    if (!work.title) work.title = (work.kind === 'note' ? noteView(work)?.title?.replace(/^無題$/, '') : talkTitle(work)) || provisionalTitle(id)
+    const ask = serverJob ?? (stalled ? 'Claude の作業が止まりました。続けてもらうか、話しかける' : askOf(work, proposals, state, turn, chores))
+    const note = work.kind === 'note' ? noteView(work) : undefined
+    if (note && work.from && work.step === 'draft' && !work.revising) {
+      // 記録に無い数字は、lint と並べていつも出す。AI に頼まなくても分かることなので
+      for (const b of note.blocks) for (const n of unknownNumbers(work, b.text)) note.findings.push({ rule: 'unknown-number', level: 'warn', message: `「${n}」は、話した記録とプロットに見つかりません`, n: b.n })
+    }
+    if (!work.title) work.title = (work.kind === 'note' ? note?.title?.replace(/^無題$/, '') : work.kind === 'talk' ? talkTitle(work) : '') || provisionalTitle(work)
+    const parent = work.from && isWork(work.from) ? readWork(work.from).work : null
     return {
       work,
       proposals,
       version,
       turn,
-      ask,
+      state,
+      review: readReview(id) ?? undefined,
+      reviewers: isOut(work) || work.revising ? [] : (REVIEWERS_OF[work.step] ?? []),
+      family: this.family(work),
+      genanNewer: work.kind !== 'trailer' && !work.shipped && parent?.kind === 'genan' && !!parent.settledAt && !!work.genanAt && parent.settledAt > work.genanAt,
+      ask: state === 'checking' ? `${REVIEWERS[this.reviews.get(id)!.by].label}ところです` : ask,
       live: serverJob ? { state: 'running', text: '', tools: [serverJob] } : live,
       chat: readChat(id),
       costUsd: costOf(id),
       chores,
-      note: work.kind === 'note' ? noteView(work) : undefined,
+      note,
       talk: work.kind === 'talk' ? this.talkOf(work) : undefined,
-      uncommitted,
+      uncommitted: dirty,
       unpushed: work.shipped && work.recorded ? unpushedCount() : 0,
       revising: !!work.revising,
-      reads: readSummary(work),
     }
+  }
+
+  /** 元になったものと、ここから作ったもの */
+  private family(work: Work): WorkView['family'] {
+    const item = (w: Work, rel: 'from' | 'made') => ({ id: w.id, kind: w.kind, title: titleOf(w), status: w.dropped ? 'やめた' : isOut(w) ? `${(w.shipped!.at ?? '').slice(0, 10)} に${w.kind === 'trailer' ? '流した' : w.shipped!.by === 'presented' ? '発表した' : '公開した'}` : w.kind === 'genan' && w.settledAt ? '決まった' : `${STEP_LABEL[w.step]}の途中`, rel })
+    const out: WorkView['family'] = []
+    if (work.from && isWork(work.from)) out.push(item(readWork(work.from).work, 'from'))
+    for (const id of listWorkIds()) {
+      const w = readWork(id).work
+      if (w.from === work.id) out.push(item(w, 'made'))
+    }
+    return out
+  }
+
+  /** 原案の一覧。新しい順 */
+  genans(): (Card & { view: string; series?: string; made: WorkView['family'] })[] {
+    return listWorkIds()
+      .map((id) => readWork(id).work)
+      .filter((w) => w.kind === 'genan' && !w.dropped)
+      .map((w) => ({ ...this.card(w.id), view: w.decided.genan?.view ?? readProposals(w.id).proposals.genan?.view ?? '', series: w.series, made: this.family(w).filter((f) => f.rel === 'made') }))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  }
+
+  /** シリーズと、そこに属する本編 */
+  series(): SeriesView[] {
+    const works = listWorkIds().map((id) => readWork(id).work)
+    return listSeries().map((s) => {
+      const genans = new Set(works.filter((w) => w.kind === 'genan' && w.series === s.id).map((w) => w.id))
+      return {
+        ...s,
+        works: works
+          .filter((w) => (w.kind === 'note' || w.kind === 'talk') && w.from && genans.has(w.from) && !w.dropped)
+          .map((w) => ({ id: w.id, kind: w.kind, title: titleOf(w), date: (w.shipped?.at ?? w.decided.event?.date ?? '').slice(0, 10) || undefined, url: w.note?.url, shipped: isOut(w) })),
+      }
+    })
+  }
+
+  /** 公開したか、公開の登壇が決まったのに、予告編を作っていない本編。原案から作ったものだけを見る (過去の記事は追わない) */
+  private undelivered(): Undelivered[] {
+    const works = listWorkIds().map((id) => readWork(id).work)
+    const has = new Set(works.filter((w) => w.kind === 'trailer' && !w.dropped).map((w) => w.from))
+    return works.flatMap((w): Undelivered[] => {
+      if (!w.from || w.noTrailer || w.dropped || has.has(w.id)) return []
+      if (w.kind === 'note' && w.shipped) return [{ id: w.id, kind: w.kind, title: titleOf(w), why: `${w.shipped.at.slice(0, 10)} に公開した` }]
+      if (w.kind !== 'talk' || w.decided.scope !== 'public' || !w.decided.plot) return []
+      const date = w.decided.event?.date
+      if (w.shipped) return [{ id: w.id, kind: w.kind, title: titleOf(w), why: '資料を公開した' }]
+      return date && date >= today() ? [{ id: w.id, kind: w.kind, title: titleOf(w), why: `${date} に登壇する` }] : []
+    })
+  }
+
+  /** シリーズの、これから来るいちばん近い日付 */
+  private nextMilestone(): HomeView['next'] {
+    const list = listSeries()
+      .flatMap((s) => s.milestones.map((m) => ({ series: s.name, date: m.date, what: m.what })))
+      .filter((m) => m.date >= today())
+      .sort((a, b) => a.date.localeCompare(b.date))
+    return list[0] ? { ...list[0], days: Math.round((Date.parse(list[0].date) - Date.parse(today())) / 86_400_000) } : null
   }
 
   private refreshing = false
@@ -131,7 +209,7 @@ export class Studio {
       step: w.step,
       turn: v.turn,
       ask: v.ask,
-      scope: w.kind === 'note' ? 'public' : (w.decided.scope ?? 'internal'),
+      scope: w.kind === 'talk' ? (w.decided.scope ?? 'internal') : 'public',
       date: w.decided.event?.date,
       updatedAt: w.updatedAt,
       doing: v.live.state === 'queued' ? '順番待ち' : v.live.tools.at(-1),
@@ -148,7 +226,7 @@ export class Studio {
     } catch {}
     const pendingWorks = listWorkIds()
       .map((id) => readWork(id).work)
-      .filter((w) => w.shipped && w.learned && !w.recorded)
+      .filter((w) => isOut(w) && !w.recorded)
       .map((w) => ({ id: w.id, n: gitChanges(recordPaths(w)).length }))
       .filter((x) => x.n > 0)
     return {
@@ -156,6 +234,8 @@ export class Studio {
       todo: cards.filter((c) => c.turn === 'you').sort(byDate),
       working: cards.filter((c) => c.turn === 'claude').sort(byDate),
       neta: listNeta(),
+      undelivered: this.undelivered(),
+      next: this.nextMilestone(),
       shelfCount: this.shelf().length,
       siteUrl,
     }
@@ -171,7 +251,7 @@ export class Studio {
       if (w.kind === 'note' && w.note?.key) keys.add(w.note.key)
       const td = talkDirOf(w)
       if (td) talkDirs.add(td)
-      if (!w.shipped && !w.presented) continue
+      if (w.kind === 'genan' || w.kind === 'trailer' || (!w.shipped && !w.presented)) continue
       if (w.dropped) continue
       const archive = w.note?.key ? listArchives().find((a) => a.url?.endsWith(`/n/${w.note!.key}`)) : null
       items.push({
@@ -202,10 +282,10 @@ export class Studio {
 
   // ---------------------------------------------------------------- 始める・話す
 
-  start(kind: Kind, text: string, files: Attachment[] = [], seed?: string): string {
+  /** 話して始める。記事か発表かは決めず、いつも原案から始める */
+  start(text: string, files: Attachment[] = [], seed?: string): string {
     if (!text.trim() && !files.length) throw invalid('話したことか、画像を入れてください')
-    const work = createWork(kind)
-    if (kind === 'note') ensureDraft(work.note!.slug, '')
+    const work = createWork('genan')
     if (seed) {
       updateWork(work.id, (w) => (w.seed = seed))
       markNeta(seed, work.id)
@@ -216,36 +296,59 @@ export class Studio {
   }
 
   /**
-   * 同じ材料から、もう一方の作品 (発表なら記事、記事なら発表) を始める。
-   * 話者の言葉は 1 つのネタから記事にも発表にもなる。材料の原文と、確定した伝えたいこと・発表なら絵コンテの話すことを、新しい作品の材料に写す
+   * 原案から記事か発表を、本編から予告編を作り始める。
+   * 元の中身は始めたときに写す。あとで原案に話を足しても、作りかけのものは変わらない (新しくなったことだけを画面に出す)
    */
-  derive(id: string): string {
+  make(id: string, kind: Kind, text = '', files: Attachment[] = []): string {
     const { work: src } = readWork(id)
-    if (src.dropped) throw invalid('やめた作品からは始められません')
-    const kind: Kind = src.kind === 'talk' ? 'note' : 'talk'
-    const work = createWork(kind)
-    if (kind === 'note') ensureDraft(work.note!.slug, '')
-    updateWork(work.id, (w) => (w.from = src.id))
-    const what = src.kind === 'talk' ? '発表' : '記事'
-    const parts = [`## ${what}「${src.title || src.id}」の材料 (原文)\n\n${readMaterial(src.id).replace(/^# 材料\n\n[^\n]*\n/, '').trim()}`]
-    if (src.decided.core) parts.push(`## ${what}で確定した伝えたいこと\n\n${src.decided.core}`)
-    const talk = src.kind === 'talk' ? talkDirOf(src) : null
-    const board = talk ? join(talk, 'storyboard.md') : null
-    if (board && existsSync(board)) parts.push(`## 発表の絵コンテ (話すことは話者と合意した言葉)\n\n${readFileSync(board, 'utf8').trim()}`)
-    appendFileSync(materialFile(work.id), '\n' + parts.join('\n\n') + '\n')
-    const text = kind === 'note' ? `発表「${src.title || src.id}」と同じ材料から、記事を書きたい。発表で話したことを、記事として読める形にしたい。` : `記事「${src.title || src.id}」と同じ材料から、発表を作りたい。`
-    this.say(work.id, { text, mode: 'after' })
+    if (src.dropped) throw invalid('やめた作品からは作れません')
+    let work: Work
+    if (kind === 'note' || kind === 'talk') {
+      if (src.kind !== 'genan') throw invalid('記事と発表は、原案から作ります')
+      if (!src.decided.genan) throw invalid('先に原案を決めてください')
+      work = createWork(kind, { from: id, genanAt: src.settledAt ?? src.updatedAt })
+      updateWork(work.id, (w) => (w.decided.genan = src.decided.genan))
+      writeText(genanMaterialFile(work.id), readMaterial(id))
+      if (kind === 'note') ensureDraft(work.note!.slug, '')
+      // 原案に貼った画像。記事は原稿の assets/ にも写し、発表は絵コンテに進むときに写す
+      if (existsSync(filesDir(id)))
+        for (const f of readdirSync(filesDir(id))) {
+          copyFileSync(join(filesDir(id), f), join(filesDir(work.id), f))
+          if (kind === 'note') copyFileSync(join(filesDir(id), f), join(noteDir(work.note!.slug), 'assets', f))
+        }
+    } else if (kind === 'trailer') {
+      if (src.kind !== 'note' && src.kind !== 'talk') throw invalid('予告編は、記事か発表から作ります')
+      if (!src.decided.plot && !src.shipped) throw invalid('先に本編のプロットを決めてください')
+      work = createWork('trailer', { from: id })
+      updateWork(work.id, (w) => {
+        w.decided = { plot: src.decided.plot, event: src.decided.event }
+        w.title = titleOf(src)
+      })
+      writeText(genanMaterialFile(work.id), bodyOf(src))
+    } else throw invalid('原案は、話して始めます')
+    if (text.trim() || files.length) this.say(work.id, { text, files })
+    else {
+      appendChat(work.id, { role: 'system', text: `${KIND_LABEL[src.kind]}「${titleOf(src)}」から始めました`, tone: 'step' })
+      this.conductor.ask(work.id, { prompt: kind === 'trailer' ? '本編から予告編を作りたい。案を書いて' : `原案から${KIND_LABEL[kind]}を作りたい。プロットを書いて`, step: work.step })
+    }
     this.notify('home')
     return work.id
   }
 
   say(id: string, { text, files = [], anchors = [], mode = 'after' }: { text: string; files?: Attachment[]; anchors?: Anchor[]; mode?: 'after' | 'interrupt' }) {
     const { work } = readWork(id)
-    if (work.dropped) throw invalid('やめた作品には話しかけられません')
+    this.guard(work, 'talk')
     if (!text.trim() && !files.length && !anchors.length) throw invalid('話したことを入れてください')
     let saved: string[] = []
     this.write(id, () => (saved = this.saveFiles(work, files)))
     const job = this.sayJob(work, { text, saved, anchors })
+    this.stopReview(id)
+    // 選んでいない指摘は、話したら見送りにする (話したことで中身が変わり、指摘が古くなる)
+    closeReview(id, [])
+    if (work.dropped || work.settledAt) updateWork(id, (w) => {
+      w.dropped = null
+      w.settledAt = null
+    })
     if (mode === 'interrupt') this.conductor.interrupt(id, job)
     else this.conductor.ask(id, job)
   }
@@ -253,7 +356,7 @@ export class Studio {
   private sayJob(work: Work, keep: Kept): Job {
     const { id } = work
     const { text, saved, anchors } = keep
-    const step: Step | 'shipped' = work.shipped && !work.revising && !work.reworking ? 'shipped' : work.step
+    const step: Step | 'shipped' = isOut(work) ? 'shipped' : work.step
     // 会話と材料には、Claude に渡す時に書く (待っている間に止まったら、送らずに残すため)
     const record = () => {
       appendChat(id, { role: 'you', text, files: saved.length ? saved : undefined, anchors: anchors.length ? anchors : undefined })
@@ -286,7 +389,51 @@ export class Studio {
   }
 
   stop(id: string) {
+    this.guard(readWork(id).work, 'stop')
+    this.stopReview(id, 'やめてもらいました')
     this.conductor.stop(id)
+  }
+
+  // ---------------------------------------------------------------- 見てもらう
+
+  private stopReview(id: string, say?: string) {
+    const r = this.reviews.get(id)
+    if (!r) return
+    this.reviews.delete(id)
+    r.stop()
+    if (say) appendChat(id, { role: 'system', text: say, tone: 'info' })
+    this.notify(id)
+    this.notify('home')
+  }
+
+  private review(work: Work, by: Reviewer) {
+    const { id } = work
+    const r = startReview(work, by)
+    const mine = { by, stop: r.stop }
+    const runId = Math.random().toString(36).slice(2, 10)
+    this.reviews.set(id, mine)
+    appendRun(id, { id: runId, type: 'start', step: work.step, what: 'review' })
+    const end = (result: 'done' | 'failed' | 'stopped', costUsd?: number, message?: string) => appendRun(id, { id: runId, type: 'end', step: work.step, what: 'review', result, costUsd, message })
+    void r.done
+      .then(({ costUsd, ...review }) => {
+        if (this.reviews.get(id) !== mine) return end('stopped', costUsd)
+        this.reviews.delete(id)
+        end('done', costUsd)
+        if (review.findings.length) writeReview(id, review)
+        appendChat(id, { role: 'system', text: review.findings.length ? `「${REVIEWERS[by].label}」の指摘が ${review.findings.length} 件あります` : `「${REVIEWERS[by].label}」の指摘はありませんでした`, tone: 'step' })
+      })
+      .catch((e) => {
+        if (this.reviews.get(id) !== mine) return end('stopped')
+        this.reviews.delete(id)
+        end('failed', undefined, String(e.message))
+        appendChat(id, { role: 'system', text: `見てもらえませんでした: ${String(e.message).slice(0, 400)}`, tone: 'error', retry: { action: 'review', label: 'もう一度頼む', payload: { by } } })
+      })
+      .finally(() => {
+        this.notify(id)
+        this.notify('home')
+      })
+    this.notify(id)
+    this.notify('home')
   }
 
   // ---------------------------------------------------------------- 話者がその場で直す
@@ -309,7 +456,7 @@ export class Studio {
   }
 
   private guardIdle(id: string) {
-    if (this.conductor.busy(id)) throw invalid('Claude が作業中なので、終わってから直してください')
+    if (this.conductor.busy(id) || this.reviews.has(id)) throw invalid('Claude が作業中なので、終わってから直してください')
   }
 
   editParagraph(id: string, n: number, text: string, base: string) {
@@ -318,15 +465,6 @@ export class Studio {
     if (!work.note?.slug) throw invalid('原稿がありません')
     this.write(id, () => editBlock(work.note!.slug, n, text, base))
     this.noteChange(id, `原稿の段落 ${n}`)
-    this.notify(id)
-  }
-
-  editOutline(id: string, sections: Section[], base: string) {
-    this.guardIdle(id)
-    const { work } = readWork(id)
-    if (!work.note?.slug) throw invalid('原稿がありません')
-    this.write(id, () => writeOutline(work.note!.slug, sections, base))
-    this.noteChange(id, '構成 (outline.yaml)')
     this.notify(id)
   }
 
@@ -361,36 +499,78 @@ export class Studio {
   async press(id: string, action: string, payload: any = {}) {
     const { work } = readWork(id)
     const busy = this.conductor.busy(id) || this.chores.has(id)
-    const refused = refuseAction(work, action, busy, readProposals(id).proposals)
+    const adv = isOut(work) ? null : advanceOf(work.kind, work.step)
+    // ステップの中のイベントは、表で断る
+    const event: Event | null = action === 'review' ? 'review' : action === 'choose-findings' ? 'chose' : action === 'drop' ? 'drop' : adv?.action === action ? 'decide' : null
+    if (event) this.guard(work, event)
+    const refused = refuseAction(work, action, busy || this.reviews.has(id), readProposals(id).proposals)
     if (refused) throw conflict(refused)
-    const adv = advanceOf(work.kind, work.step)
     if (adv && adv.action === action) {
-      if (busy) throw invalid('Claude が作業中です。終わってから押してください')
       return this.advance(work, adv.to, adv.prompt, payload)
     }
     switch (action) {
-      case 'revise-core': {
-        const core = String(payload.core ?? '').trim()
-        if (!core) throw invalid('伝えたいことを入れてください')
-        updateWork(id, (w) => (w.decided.core = core))
-        writeProposals(id, (p) => delete p.coreRevision)
-        appendChat(id, { role: 'system', text: `伝えたいことを変えました:「${core}」`, tone: 'step' })
-        return this.conductor.ask(id, { prompt: `伝えたいことを「${core}」に変えた。構成と原稿を見直す必要があれば、構成を直す案を書いて`, step: work.step })
+      case 'review': {
+        const by = String(payload.by ?? '') as Reviewer
+        if (!REVIEWERS[by]) throw invalid('見てもらう相手を選んでください')
+        return this.review(work, by)
       }
-      case 'accept-outline': {
-        const { proposals } = readProposals(id)
-        if (!proposals.outlineRevision?.length || !work.note?.slug) throw invalid('構成を直す案がありません')
-        this.write(id, () => writeOutline(work.note!.slug, proposals.outlineRevision!))
-        writeProposals(id, (p) => delete p.outlineRevision)
-        appendChat(id, { role: 'system', text: '構成を直す案を採りました', tone: 'step' })
-        return this.conductor.ask(id, { prompt: work.step === 'outline' ? '構成を直す案を採った。構成はこれで進めるので、ほかに聞きたい材料があれば聞いて' : '構成を直す案を採った。原稿を新しい構成に合わせて直して', step: work.step })
+      case 'choose-findings': {
+        const review = readReview(id)!
+        const take = review.findings.filter((f) => (payload.take ?? []).includes(f.id)).map((f) => f.id)
+        const prompt = takenText(review, take)
+        closeReview(id, take)
+        appendChat(id, { role: 'system', text: take.length ? `${review.findings.length} 件の指摘から ${take.length} 件を直します` : `${review.findings.length} 件の指摘をすべて見送りました`, tone: 'step' })
+        // 直しは新しいセッションで頼む。前の原稿や取り消した指示を引きずらないように、いまの中身と採った指摘だけを渡す
+        if (take.length) return this.conductor.ask(id, { prompt, step: work.step, fresh: true })
+        this.notify(id)
+        this.notify('home')
+        return
       }
-      case 'accept-map': {
-        const { proposals } = readProposals(id)
-        if (!proposals.mapRevision?.length) throw invalid('構成を直す案がありません')
-        updateWork(id, (w) => (w.decided.map = proposals.mapRevision))
-        writeProposals(id, (p) => delete p.mapRevision)
-        return this.conductor.ask(id, { prompt: 'メッセージマップを直す案を採った。絵コンテを合わせて直して', step: work.step })
+      case 'set-series': {
+        const series = String(payload.series ?? '')
+        if (series && !listSeries().some((s) => s.id === series)) throw invalid('そのシリーズはありません')
+        updateWork(id, (w) => (w.series = series || undefined))
+        this.notify(id)
+        return
+      }
+      case 'no-trailer': {
+        updateWork(id, (w) => (w.noTrailer = true))
+        this.notify(id)
+        this.notify('home')
+        return
+      }
+      case 'posted': {
+        const url = String(payload.url ?? '').trim()
+        if (!/^https?:\/\/\S+$/.test(url)) throw invalid('流した投稿の URL を貼ってください')
+        updateWork(id, (w) => {
+          w.shipped = { at: new Date().toISOString(), by: 'posted', ref: url }
+          w.recorded = true
+        })
+        appendChat(id, { role: 'system', text: `流しました: ${url}`, tone: 'step' })
+        this.notify(id)
+        this.notify('home')
+        return
+      }
+      case 'take-back':
+      case 'skip-back': {
+        const item = readProposals(id).proposals.back?.[Number(payload.index)]
+        if (!item || !work.from) throw invalid('その話はもう一覧にありません')
+        if (action === 'take-back') this.say(work.from, { text: `公開した${KIND_LABEL[work.kind]}「${titleOf(work)}」で足した話:\n${item}` })
+        writeProposals(id, (p) => {
+          p.back = (p.back ?? []).filter((x) => x !== item)
+          if (!p.back.length) delete p.back
+        })
+        appendChat(id, { role: 'system', text: action === 'take-back' ? `原案に足しました: ${item.slice(0, 80)}` : '原案に足しませんでした', tone: 'step' })
+        this.notify(id)
+        return
+      }
+      case 'add-prevent':
+      case 'skip-prevent': {
+        if (action === 'add-prevent') this.savePrevent(payload as Prevent)
+        writeProposals(id, (p) => delete p.prevent)
+        if (action === 'add-prevent') appendChat(id, { role: 'system', text: `防ぎたいことに足しました: ${String(payload.prevent)}`, tone: 'step' })
+        this.notify(id)
+        return
       }
       case 'choose-title': {
         const title = String(payload.title ?? '').trim()
@@ -425,14 +605,6 @@ export class Studio {
         return this.shipNote(id, String(payload.url ?? ''))
       case 'note-updated':
         return this.shipNote(id, work.note?.url ?? '', true)
-      case 'learn':
-        return this.learn(id, Number(payload.index), !!payload.accept, payload.text)
-      case 'learned-none': {
-        updateWork(id, (w) => (w.learned = true))
-        this.notify(id)
-        this.notify('home')
-        return
-      }
       case 'record':
         return this.record(id)
       case 'push':
@@ -440,10 +612,10 @@ export class Studio {
       case 'revise':
         return this.revise(id)
       case 'cancel-revise': {
-        if (!work.revising || !work.note?.slug) throw invalid('改稿中ではありません')
+        if (!work.revising || !work.note?.slug) throw invalid('追記中ではありません')
         moveToMade(work)
         updateWork(id, (w) => (w.revising = false))
-        appendChat(id, { role: 'system', text: '改稿をやめました', tone: 'step' })
+        appendChat(id, { role: 'system', text: '追記をやめました', tone: 'step' })
         this.notify(id)
         return
       }
@@ -452,12 +624,11 @@ export class Studio {
           w.presented = { at: new Date().toISOString() }
           if (w.decided.scope !== 'public') {
             w.shipped = { at: new Date().toISOString(), by: 'presented' }
-            w.learned = false
             w.recorded = false
           }
         })
         appendChat(id, { role: 'system', text: '発表しました', tone: 'step' })
-        return this.conductor.ask(id, { prompt: work.decided.scope === 'public' ? '発表が終わった。ノートを公開物として読み直して直し、学びの案を書いて' : '発表が終わった。学びの案を書いて', step: 'shipped', fresh: true })
+        return this.conductor.ask(id, { prompt: work.decided.scope === 'public' ? '発表が終わった。ノートを公開物として読み直して直し、原案に足す話があれば書いて' : '発表が終わった。原案に足す話があれば書いて', step: 'shipped', fresh: true })
       }
       case 'set-date': {
         updateWork(id, (w) => ((w.decided.event ??= {}).date = String(payload.date ?? '')))
@@ -476,48 +647,16 @@ export class Studio {
       }
       case 'drop': {
         if (work.shipped) throw invalid('出した作品はやめられません')
+        if (this.family(work).some((f) => f.rel === 'made' && f.status !== 'やめた')) throw invalid('ここから作ったものがあるので、出どころとして残します')
+        this.stopReview(id)
         this.conductor.stop(id)
+        // 中身のファイルは残す。話せば再開できるように
         updateWork(id, (w) => (w.dropped = { at: new Date().toISOString() }))
-        if (work.note?.slug && existsSync(noteDir(work.note.slug))) {
-          const trash = join(places.trash, `${new Date().toISOString().replace(/[:.]/g, '-')}-notes-${work.note.slug}`)
-          mkdirSync(places.trash, { recursive: true })
-          renameSync(noteDir(work.note.slug), trash)
-        }
-        appendChat(id, { role: 'system', text: 'この作品をやめました', tone: 'step' })
+        appendChat(id, { role: 'system', text: 'この作品をやめました。話すと再開します', tone: 'step' })
         this.notify(id)
         this.notify('home')
         return
       }
-      case 'set-readers': {
-        setReaders(work, payload.readers ?? [])
-        this.notify(id)
-        return
-      }
-      case 'read': {
-        if (busy) throw invalid('Claude が作業中です。終わってから頼んでください')
-        return this.serverJob(id, '聴衆役が読んでいます', async () => {
-          let cost = 0
-          const open = await readByListeners(
-            work,
-            (done, total) => {
-              this.chores.set(id, `聴衆役が読んでいます（${done}/${total} 人）`)
-              this.notify(id)
-            },
-            (usd) => (cost += usd),
-          )
-          appendRun(id, { id: Math.random().toString(36).slice(2, 10), type: 'end', step: work.step, what: 'reads', result: 'done', costUsd: cost })
-          appendChat(id, { role: 'system', text: `聴衆役が読みました。直すか考えてほしい感想が ${open} 件あります`, tone: 'step' })
-          this.chores.delete(id)
-          this.conductor.ask(id, { prompt: '聴衆役が読んだ。feedback.yaml の ball: Claude の感想を 1 件ずつ判断して直し、返事に「直した n 件・見送った n 件」と見送った理由を書いて', step: work.step })
-        })
-      }
-      case 'reopen': {
-        reopen(work, String(payload.thread ?? ''))
-        this.notify(id)
-        return
-      }
-      case 'send-reopened':
-        return this.conductor.ask(id, { prompt: '見送った感想のうち、話者が戻したもの (feedback.yaml で ball: Claude に戻したもの) を直して', step: work.step })
       case 'send-held':
         return this.conductor.flush(id)
       case 'drop-held':
@@ -549,8 +688,8 @@ export class Studio {
         const steps = STEPS[work.kind]
         const prev = steps[steps.indexOf(work.step) - 1]
         updateWork(id, (w) => (w.step = prev))
-        appendChat(id, { role: 'system', text: `「${STEP_NAMES[prev]}」に戻りました`, tone: 'step' })
-        return this.conductor.ask(id, { prompt: `話者がステップを「${STEP_NAMES[prev]}」に戻した。いまの中身を読み直し、このステップで直すべき所があれば候補を出して`, step: prev, fresh: true })
+        appendChat(id, { role: 'system', text: `「${STEP_LABEL[prev]}」に戻りました`, tone: 'step' })
+        return this.conductor.ask(id, { prompt: `話者がステップを「${STEP_LABEL[prev]}」に戻した。いまの中身を読み直し、このステップで直すべき所があれば候補を出して`, step: prev, fresh: true })
       }
       case 'rework': {
         updateWork(id, (w) => {
@@ -580,71 +719,64 @@ export class Studio {
           appendChat(id, { role: 'system', text: 'いまの見た目を認めました。以後の直しでは、ここから変わった状態を Claude が返事で知らせます', tone: 'step' })
         })
       }
-      case 'link-archive': {
-        const dir = String(payload.dir ?? '')
-        if (!work.linkCandidates?.includes(dir)) throw invalid('その記事は候補にありません')
-        const a = listArchives().find((x) => x.dir === dir)
-        const key = a?.url?.match(/\/n\/(\w+)/)?.[1]
-        if (!a || !key) throw invalid('記事が見つかりません')
-        updateWork(id, (w) => {
-          w.note = { ...w.note!, key, url: a.url ?? undefined }
-          w.shipped = { at: `${a.publishedAt}T12:00:00.000Z`, by: 'note', ref: a.dir }
-          w.learned = true
-          w.recorded = true
-          w.title = a.title
-          w.step = 'publish'
-          delete w.linkCandidates
-        })
-        appendChat(id, { role: 'system', text: `公開済みの記事（${a.dir}）と結びました`, tone: 'step' })
-        this.notify(id)
-        this.notify('home')
-        return
-      }
       case 'retry':
-        return this.conductor.ask(id, { prompt: '前の作業が途中で止まった。続きをして', step: work.shipped && !work.revising && !work.reworking ? 'shipped' : work.step })
+        return this.conductor.ask(id, { prompt: '前の作業が途中で止まった。続きをして', step: isOut(work) ? 'shipped' : work.step })
       default:
         throw invalid(`いまは「${action}」はできません`)
     }
   }
 
-  private advance(work: Work, to: Step, prompt: string, payload: any) {
+  private advance(work: Work, to: Step | undefined, prompt: string, payload: any) {
     const id = work.id
+    const { proposals } = readProposals(id)
+    const d = payload.decided ?? {}
     updateWork(id, (w) => {
-      const d = payload.decided ?? {}
-      if (w.step === 'core') {
-        if (d.core !== undefined) w.decided.core = String(d.core).trim()
-        if (!w.decided.core) throw invalid('伝えたいことを決めてください')
-        if (d.reader) w.decided.reader = d.reader
-        if (d.takeaway !== undefined) w.decided.takeaway = d.takeaway
-        if (d.audience) w.decided.audience = d.audience
-        if (d.event) w.decided.event = { ...w.decided.event, ...d.event }
-        if (d.scope) w.decided.scope = d.scope === 'public' ? 'public' : 'internal'
+      if (w.step === 'genan') {
+        w.decided.genan = needGenan(d.genan ?? proposals.genan)
+        w.settledAt = new Date().toISOString()
+        w.title ||= w.decided.genan.view.slice(0, 40)
       }
-      if (w.kind === 'talk' && w.step === 'outline') {
-        const { proposals } = readProposals(id)
-        const map = d.map ?? proposals.map
-        if (!map?.length) throw invalid('メッセージマップがまだありません')
-        w.decided.map = map
-        const name = sanitizeDir(String(payload.talkDir ?? proposals.talkDir ?? '') || `${(w.decided.event?.date ?? today()).replace(/-/g, '_')}_${w.id}`)
-        w.talk = { ...w.talk, dir: name }
+      if (w.step === 'plot') {
+        w.decided.plot = needPlot(d.plot)
+        if (w.kind === 'talk') {
+          w.decided.event = { ...w.decided.event, ...(d.event ?? proposals.event) }
+          const scope = d.scope ?? proposals.scope
+          if (scope) w.decided.scope = scope === 'public' ? 'public' : 'internal'
+          const name = sanitizeDir(String(payload.talkDir ?? proposals.talkDir ?? '') || `${(w.decided.event?.date || today()).replace(/-/g, '_')}_${w.id}`)
+          w.talk = { ...w.talk, dir: w.talk?.dir ?? name }
+        }
       }
-      w.step = to
+      if (w.step === 'trailer') w.decided.trailer = needTrailer(d.trailer)
+      if (w.step === 'draft' && !(w.note?.slug && noteView(w)?.blocks.length)) throw invalid('原稿がまだありません')
+      if (to) w.step = to
     })
-    // 確定に使った候補と「直す案」は役目を終えたので外す
+    // 選ばなかった案は役目を終えたので外す。原稿の書き手に、選ばなかった案を読ませないためでもある
     writeProposals(id, (p) => {
-      delete p.coreRevision
+      if (work.step === 'plot' || work.step === 'trailer') {
+        if (p.plots) writeText(join(workDir(id), 'plots.yaml'), yamlText(p.plots))
+        delete p.plots
+        delete p.trailers
+        delete p.asks
+        delete p.event
+        delete p.scope
+      }
       delete p.picked
-      if (to === 'draft') delete p.outlineRevision
-      if (to === 'storyboard') delete p.mapRevision
+      delete p.ask
     })
     const { work: next } = readWork(id)
     if (next.kind === 'talk' && to === 'storyboard') prepareTalkDir(next)
-    appendChat(id, { role: 'system', text: `「${STEP_NAMES[to]}」に進みました`, tone: 'step' })
-    if (prompt) this.conductor.ask(id, { prompt, step: to, fresh: true })
+    appendChat(id, { role: 'system', text: to ? `「${STEP_LABEL[to]}」に進みました` : '原案を決めました。記事や発表にできます', tone: 'step' })
+    if (prompt && to) this.conductor.ask(id, { prompt, step: to, fresh: true })
     else {
       this.notify(id)
       this.notify('home')
     }
+  }
+
+  /** 防ぎたいことを足し、そのファイルだけを git に記録する */
+  savePrevent(p: Partial<Prevent>) {
+    addPrevent(p)
+    commitDesign(`防ぎたいことに「${String(p.prevent).trim()}」を追加`)
   }
 
   // ---------------------------------------------------------------- 出す
@@ -702,54 +834,25 @@ export class Studio {
         w.title = archive.title
         w.shipped = { at: new Date().toISOString(), by: 'note', ref: archive.dir }
         w.revising = false
-        w.learned = false
         w.recorded = false
         w.step = 'publish'
       })
       appendChat(id, { role: 'system', text: again ? 'note から取り込み直しました' : `公開した記事を取り込みました（${archive.dir}）`, tone: 'step' })
       if (verifyError) appendChat(id, { role: 'system', text: `取り込みの検査で問題が見つかりました。取り込みは済んでいます:\n${verifyError}`, tone: 'error' })
-      this.conductor.ask(id, { prompt: '記事を note で公開し、アーカイブに取り込んだ。公開版と原稿の差を読み、学びの案を書いて', step: 'shipped', fresh: true })
+      // 原案の無い、過去の記事への追記では、振り返るものが無いので頼まない
+      if (work.from) this.conductor.ask(id, { prompt: '記事を note で公開し、アーカイブに取り込んだ。公開版と原稿の差を読み、原案に足す話があれば書いて', step: 'shipped', fresh: true })
     }, { action: again ? 'note-updated' : 'ship-note', label: 'もう一度取り込む', payload: { url } })
-  }
-
-  learn(id: string, index: number, accept: boolean, text?: string) {
-    const { work } = readWork(id)
-    const { proposals } = readProposals(id)
-    const item = proposals.learnings?.[index]
-    if (!item) throw invalid('その学びの案はありません')
-    if (accept) {
-      const file = work.kind === 'note' ? join(repoRoot, '.claude/skills/writing-note/references/voice.md') : join(repoRoot, '.claude/skills/crafting-presentation/references/style-defaults.md')
-      const title = work.title || work.id
-      const body = cleanLearning(String(text ?? item.text))
-      const cur = readText(file) ?? ''
-      // 同じ作品の 2 行目からは「(同)」にする (voice.md の書き方)
-      const head = `(${today()}「${title}」)`
-      const line = `- ${lastHeadOf(cur) === head ? '(同)' : head} ${body}\n`
-      writeFileSync(file, cur.endsWith('\n') ? cur + line : cur + '\n' + line)
-      updateWork(id, (w) => {
-        touch(w, file.slice(repoRoot.length + 1))
-        w.recorded = false
-      })
-    }
-    writeProposals(id, (p) => {
-      p.learnings = (p.learnings ?? []).filter((_, i) => i !== index)
-    })
-    if (!readProposals(id).proposals.learnings?.length) updateWork(id, (w) => (w.learned = true))
-    appendChat(id, { role: 'system', text: accept ? `学びを足しました: ${String(text ?? item.text).slice(0, 80)}` : '学びの案を 1 つ捨てました', tone: 'step' })
-    this.notify(id)
-    this.notify('home')
   }
 
   record(id: string) {
     const { work } = readWork(id)
-    if (!work.learned) throw invalid('学びの案を選び終えてから記録してください')
     return this.serverJob(id, '変更を記録しています', async () => {
       const branch = (await run('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: gitRoot })).stdout.trim()
       if (branch !== 'main') throw new Error(`いまのブランチが ${branch} なので記録しませんでした。main に戻してから押してください`)
       const files = gitChanges(recordPaths(work)).map((f) => f.path)
       if (files.length) {
         await run('git', ['add', '--', ...files], { cwd: gitRoot })
-        const msg = work.kind === 'note' ? `「${work.title}」を取り込み、学びを追加` : `「${work.title}」の発表を記録`
+        const msg = work.kind === 'note' ? `「${work.title}」を取り込み` : `「${work.title}」の発表を記録`
         await run('git', ['commit', '-m', msg, '--', ...files], { cwd: gitRoot })
       }
       updateWork(id, (w) => (w.recorded = true))
@@ -766,17 +869,16 @@ export class Studio {
 
   revise(id: string) {
     const { work } = readWork(id)
-    if (!work.shipped || work.kind !== 'note' || !work.shipped.ref) throw invalid('公開した記事だけ改稿できます')
+    if (!work.shipped || work.kind !== 'note' || !work.shipped.ref) throw invalid('公開した記事だけ追記できます')
     if (work.revising) return
-    const name = reviseFromArchive(join(places.archive, work.shipped.ref), work.note?.slug ?? work.shipped.ref.slice(11), madeDir(id))
+    const name = reviseFromArchive(join(places.archive, work.shipped.ref), work.note?.slug ?? work.shipped.ref.slice(11))
     updateWork(id, (w) => {
       w.note = { ...w.note!, slug: name }
       w.revising = true
       w.step = 'draft'
-      w.learned = false
       w.recorded = false
     })
-    appendChat(id, { role: 'system', text: '改稿を始めました。直したら note の記事を更新し、「note を更新した」を押してください', tone: 'step' })
+    appendChat(id, { role: 'system', text: '追記を始めました。書いたら note の記事を更新し、「note を更新した」を押してください', tone: 'step' })
     this.notify(id)
   }
 
@@ -790,7 +892,6 @@ export class Studio {
       w.decided.scope = scope
       if (scope === 'public' && w.shipped?.by === 'presented') {
         w.shipped = null
-        w.learned = false
         w.recorded = false
       }
     })
@@ -807,7 +908,7 @@ export class Studio {
       } catch {}
     }
     appendChat(id, { role: 'system', text: scope === 'public' ? '公開する発表にしました（フォルダを talks/ に移しました）' : '社内の発表にしました', tone: 'step' })
-    if (scope === 'public' && next.presented) this.conductor.ask(id, { prompt: '社内で発表したこの発表を公開することにした。ノートを公開物として読み直して直し、学びの案も書いて', step: 'shipped', fresh: true })
+    if (scope === 'public' && next.presented) this.conductor.ask(id, { prompt: '社内で発表したこの発表を公開することにした。ノートを公開物として読み直して直して', step: 'shipped', fresh: true })
     this.notify(id)
   }
 
@@ -840,7 +941,6 @@ export class Studio {
         w.deployBlocked = 0
         w.reworking = false
         w.shipped = { at: new Date().toISOString(), by: 'site' }
-        w.learned = w.learned ?? false
         w.recorded = false
       })
       appendChat(id, { role: 'system', text: 'サイトに出しました', tone: 'step' })
@@ -864,29 +964,25 @@ export class Studio {
 }
 
 /**
- * 状態 × イベントの表の「起きない」マス。画面で押せなくしているが、サーバでも確かめて断る (409)。
+ * 表 (shared/flow.ts) の外の操作 (選ぶ・取り込む・記録する・サイトに出す) を、押してよい状態か確かめる。画面で押せなくしているが、サーバでも断る (409)。
  * 断る理由を返す。押してよければ null
  */
 export function refuseAction(w: Work, action: string, busy: boolean, p: Proposals): string | null {
-  const BUSY_OK = new Set(['send-held', 'drop-held'])
+  const BUSY_OK = new Set(['send-held', 'drop-held', 'drop', 'no-trailer', 'set-series'])
   if (busy && !BUSY_OK.has(action)) return 'Claude かサーバが作業中です。終わってから押してください'
-  if (w.dropped) return 'やめた作品です'
-  const shipped = !!w.shipped && !w.revising && !w.reworking
+  if (w.dropped) return 'やめた作品です。話すと再開します'
+  const shipped = isOut(w)
   const note = w.kind === 'note'
   const talk = w.kind === 'talk'
   const need: Record<string, () => boolean> = {
-    'revise-core': () => !shipped && w.step !== 'core',
-    'accept-outline': () => note && !shipped && !!p.outlineRevision?.length,
-    'accept-map': () => talk && !shipped && !!p.mapRevision?.length,
+    review: () => !shipped,
     'choose-title': () => note && w.step === 'publish',
     'choose-tags': () => note && w.step === 'publish',
     'choose-slug': () => note && w.step === 'publish' && !w.revising,
     'choose-motif': () => note && w.step === 'publish',
     'ship-note': () => note && w.step === 'publish' && !w.shipped,
     'note-updated': () => note && !!w.revising,
-    learn: () => !!w.shipped && !w.learned && !!p.learnings?.length,
-    'learned-none': () => !!w.shipped && !w.learned,
-    record: () => !!w.shipped && !!w.learned && !w.recorded,
+    record: () => !!w.shipped && !w.recorded,
     push: () => !!w.shipped,
     revise: () => note && shipped,
     'cancel-revise': () => note && !!w.revising,
@@ -896,21 +992,48 @@ export function refuseAction(w: Work, action: string, busy: boolean, p: Proposal
     deploy: () => talk && w.decided.scope === 'public' && w.step === 'present' && !!w.presented && (!w.shipped || !!w.reworking),
     'allow-parts': () => talk && !shipped,
     'accept-look': () => talk && !shipped && (w.step === 'slides' || w.step === 'present'),
-    'set-readers': () => !shipped,
-    read: () => !shipped,
-    reopen: () => !shipped,
-    'send-reopened': () => !shipped,
-    drop: () => !w.shipped,
     'trash-file': () => !!p.trash?.length,
     'keep-file': () => !!p.trash?.length,
-    'step-back': () => !shipped && w.step !== 'core',
+    'step-back': () => !shipped && w.step !== STEPS[w.kind][0],
     rework: () => talk && !!w.shipped && w.decided.scope === 'public' && !w.reworking,
     export: () => talk,
-    'link-archive': () => note && !w.shipped,
+    'set-series': () => w.kind === 'genan',
+    'no-trailer': () => note || talk,
+    posted: () => w.kind === 'trailer' && w.step === 'deliver' && !w.shipped,
+    'take-back': () => !!p.back?.length && !!w.from,
+    'skip-back': () => !!p.back?.length,
+    'add-prevent': () => true,
+    'skip-prevent': () => !!p.prevent,
   }
   const ok = need[action]
   if (ok && !ok()) return `いまの状態では「${action}」はできません`
   return null
+}
+
+// ---------------------------------------------------------------- 決めるのに要る欄
+
+const filled = (v: unknown) => typeof v === 'string' && !!v.trim()
+const lack = (pairs: [string, unknown][]) => {
+  const miss = pairs.filter(([, v]) => !filled(v)).map(([k]) => k)
+  if (miss.length) throw invalid(`まだ決められません。足りない欄: ${miss.join('・')}`)
+}
+
+function needGenan(g?: Genan): Genan {
+  lack([['見方', g?.view]])
+  const stories = (g!.stories ?? []).filter((s) => filled(s.text))
+  if (!stories.length) throw invalid('まだ決められません。見方を支える話が 1 つ要ります')
+  return { ...g!, view: g!.view.trim(), stories }
+}
+
+function needPlot(p?: Plot): Plot {
+  lack([['届けたい人', p?.reader?.who], ['問い', p?.question], ['はじまり', p?.opening], ['動くところ (前)', p?.move?.before], ['動くところ (あったこと)', p?.move?.event], ['動くところ (後)', p?.move?.after], ['終わり', p?.ending]])
+  if ((p!.path ?? []).filter(filled).length > 3) throw invalid('通り道は 3 つまでにしてください')
+  return { ...p!, path: (p!.path ?? []).filter(filled) }
+}
+
+function needTrailer(t?: Trailer): Trailer {
+  lack([['連れていく先', t?.to], ['次にしてほしいこと', t?.action], ['見せる事実', t?.fact], ['残す問い', t?.leave], ['流す文', t?.text]])
+  return t!
 }
 
 /** サーバの中の作業が失敗したときの文 */
@@ -919,23 +1042,8 @@ const FAILURE: Record<string, string> = {
   '変更を記録しています': '記録できませんでした',
   'GitHub に送っています': 'GitHub に送れませんでした',
   'サイトを組み立てています': 'サイトに出せませんでした',
-  '聴衆役が読んでいます': '聴衆役が読めませんでした',
   '1 つの HTML と PDF に書き出しています': '書き出せませんでした',
 }
-
-const STEP_NAMES: Record<Step, string> = { core: '伝えたいこと', outline: '構成', draft: '原稿', publish: '公開', storyboard: '絵コンテ', slides: 'スライド', present: '発表' }
-
-/** 規範のファイルの最後の学びの見出し「(日付「題」)」。(同) の行はさかのぼって探す */
-export function lastHeadOf(text: string): string | null {
-  const lines = text.trimEnd().split('\n').filter((l) => l.startsWith('- ('))
-  for (let i = lines.length - 1; i >= 0; i--) {
-    if (lines[i].startsWith('- (同)')) continue
-    return lines[i].match(/^- (\([^)]*\))/)?.[1] ?? null
-  }
-  return null
-}
-
-/** 学びの案の先頭に付いた「- 」「(同)」「(日付「題」)」を落とす。studio が付け直す */
 
 const firstLine = (t?: string) => t?.split('\n').find((l) => l.trim())?.slice(0, 40)
 
@@ -946,11 +1054,30 @@ function talkTitle(work: Work): string {
   return work.talk?.dir?.split('_').slice(4).join(' ') ?? ''
 }
 
-/** 題が決まるまでの仮の題。最初に話した文の頭 */
-function provisionalTitle(id: string) {
-  const first = readChat(id).find((c) => c.role === 'you')?.text ?? ''
-  const line = first.split('\n').find((l) => l.trim()) ?? ''
-  return line.length > 32 ? `${line.slice(0, 32)}…` : line || '無題'
+/** 題が決まるまでの仮の題。プロットの問い・見方・最初に話した文の順に探す */
+function provisionalTitle(w: Work) {
+  const said = firstLine(readChat(w.id).find((c) => c.role === 'you')?.text)
+  const line = w.decided.plot?.question || w.decided.genan?.view || said || '無題'
+  return line.length > 40 ? `${line.slice(0, 40)}…` : line
+}
+
+const titleOf = (w: Work): string => w.title || (w.kind === 'talk' ? talkTitle(w) : '') || provisionalTitle(w)
+
+/** 予告編に渡す本編の中身。公開していればその本文、まだなら原稿か絵コンテ */
+function bodyOf(w: Work): string {
+  const url = w.kind === 'note' ? w.note?.url : w.shipped?.by === 'site' && siteTalkOf(w) ? `https://slides.y-kaz.com/${siteTalkOf(w)!.info.slug}/` : w.decided.event?.url
+  const dir = talkDirOf(w)
+  const text = w.kind === 'note' ? ((w.shipped?.ref && readText(join(places.archive, w.shipped.ref, 'index.md'))) || (w.note?.slug && readText(draftFile(w.note.slug))) || '') : (dir && readText(boardFile(dir))) || ''
+  return `# ${KIND_LABEL[w.kind]}「${titleOf(w)}」\n\n- URL: ${url || '(まだ無い)'}\n- 状態: ${w.shipped ? '公開した' : w.kind === 'talk' ? 'これから登壇する' : 'まだ公開していない'}\n\n${text}\n`
+}
+
+/** 防ぎたいことのファイルだけを記録する。main 以外のブランチや、git が無いときは記録せずに残す */
+export function commitDesign(message: string) {
+  try {
+    const git = (...a: string[]) => execFileSync('git', a, { cwd: gitRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+    if (git('rev-parse', '--abbrev-ref', 'HEAD') !== 'main') return
+    git('commit', '-m', message, '--', join(places.design, 'prevent.yaml'))
+  } catch {}
 }
 
 function sanitizeDir(name: string) {

@@ -21,6 +21,13 @@ export const WRANGLER = process.env.HOKUCHI_WRANGLER ? [process.env.HOKUCHI_WRAN
 export const NOTES_CLI = process.env.HOKUCHI_NOTES_CLI ?? 'tools/notes/cli.mjs'
 /** claude の実行ファイル。テストでは偽物に差し替える */
 export const CLAUDE_BIN = process.env.HOKUCHI_CLAUDE_BIN ?? 'claude'
+/** 中身を崩すレビュー役のモデル */
+export const FABLE = process.env.HOKUCHI_STUDIO_FABLE ?? 'claude-fable-5-2'
+/** Gemini を呼ぶコマンド (Antigravity の CLI)。launchd は PATH を引き継がないので絶対パスで持つ */
+export const AGY_BIN = process.env.HOKUCHI_AGY_BIN ?? join(homedir(), '.local/bin/agy')
+/** 日本語を見てもらうモデルと、中身の抜けを見てもらうモデル */
+export const GEMINI_WORDS = process.env.HOKUCHI_STUDIO_GEMINI_WORDS ?? 'gemini-4-hydrogen-medium'
+export const GEMINI_THINK = process.env.HOKUCHI_STUDIO_GEMINI_THINK ?? 'gemini-4-argon-medium'
 
 export const places = {
   works: join(PRIVATE, 'works'),
@@ -30,7 +37,9 @@ export const places = {
   trash: join(PRIVATE, 'trash'),
   talks: process.env.HOKUCHI_TALKS ?? join(repoRoot, 'talks'),
   archive: process.env.HOKUCHI_ARCHIVE ?? join(repoRoot, 'articles/note'),
-  personas: join(repoRoot, 'personas'),
+  /** 言葉の定義と防ぎたいこと。git の記録の対象なので、記録するリポジトリの側に置く */
+  design: process.env.HOKUCHI_DESIGN ?? join(repoRoot, 'design'),
+  series: join(PRIVATE, 'series.yaml'),
 }
 
 /** 画面と Claude への文に出す場所。リポジトリの中は相対パス、外は絶対パス */

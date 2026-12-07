@@ -1,4 +1,4 @@
-// 記事の中身。原稿 (notes/<名前>/index.md) と構成 (outline.yaml)。単位は段落。
+// 記事の中身。原稿 (notes/<名前>/index.md)。単位は段落。
 //
 // 段落は、本文を空行で分けたまとまり。コードの囲み (```) は中に空行があっても 1 つにまとめる。
 // 見出し・画像・埋め込みも 1 つの段落として数える。番号は本文の頭から 1 始まり。
@@ -6,7 +6,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 import YAML from 'yaml'
-import type { Block, BlockKind, Finding, NoteView, Section, Work } from '../../shared/types.ts'
+import type { Block, BlockKind, Finding, NoteView, Work } from '../../shared/types.ts'
 // @ts-expect-error JS のモジュール (型が無い)
 import { lintDraft, splitFrontMatter } from '../../../../tools/notes/src/lint.mjs'
 // @ts-expect-error JS のモジュール (型が無い)
@@ -18,8 +18,6 @@ import { noteDir } from '../store/places.ts'
 
 export const SLUG = /^[a-z0-9][a-z0-9-]*$/
 export const draftFile = (slug: string) => join(noteDir(slug), 'index.md')
-export const outlineFile = (slug: string) => join(noteDir(slug), 'outline.yaml')
-export const feedbackFile = (slug: string) => join(noteDir(slug), 'feedback.yaml')
 
 /** 段落の書き出し。指摘の位置を付け直すときの目印にする。空白を除いた先頭 20 字 */
 export const headOf = (text: string) => text.replace(/\s+/g, '').slice(0, 20)
@@ -80,32 +78,6 @@ function lintBlocks(md: string, blocks: Block[]): Finding[] {
   })
 }
 
-// ---------------------------------------------------------------- 構成
-
-const OUTLINE_HEAD = [
-  '# 記事の構成。studio の構成の画面と Claude が書く。「この構成で書く」を押したあとは studio だけが書く',
-  '#   sections: 見出しの並び。先頭は「冒頭」で、point がフック (冒頭に置く場面)',
-  '#   title: 見出し (原稿の ## と同じ文字)。point: その見出しで伝えること (1 行)',
-  '#   grain: 密 か 粗。密は 2 つまで (writing-note の somitsu.md)。budget: 字数の予算 (空白を除く)',
-  '',
-].join('\n')
-
-export function readOutline(slug: string): { exists: boolean; sections: Section[]; version: string } {
-  const { text, version } = readVersioned(outlineFile(slug))
-  let raw: any[] = []
-  try {
-    raw = text ? (YAML.parse(text)?.sections ?? []) : []
-  } catch {}
-  const sections: Section[] = raw.map((x) => ({ title: String(x.title ?? ''), point: String(x.point ?? ''), grain: x.grain === '密' ? '密' : '粗', budget: Number(x.budget) || 0 }))
-  if (sections.length && sections[0].title !== '冒頭') sections.unshift({ title: '冒頭', point: '', grain: '粗', budget: 0 })
-  return { exists: text !== null, sections, version }
-}
-
-export function writeOutline(slug: string, sections: Section[], base?: string) {
-  const clean = sections.map((s) => ({ title: s.title, point: s.point, grain: s.grain === '密' ? '密' : '粗', budget: Math.max(0, Math.round(Number(s.budget) || 0)) }))
-  writeText(outlineFile(slug), OUTLINE_HEAD + yamlText({ sections: clean }), base)
-}
-
 /** 原稿を見出し (##) で区切り、区切りごとの地の文の字数を数える。先頭は「冒頭」 */
 function sectionChars(blocks: Block[]) {
   const out = [{ title: '冒頭', chars: 0 }]
@@ -159,8 +131,7 @@ export function noteView(work: Work): NoteView | undefined {
   const slug = work.note?.slug
   if (!slug) return undefined
   const { text, version } = readVersioned(draftFile(slug))
-  const outline = readOutline(slug)
-  if (text === null) return { slug, dir: noteDir(slug), exists: false, version, title: work.title, tags: [], blocks: [], findings: [], outline: outline.sections, outlineVersion: outline.version, chars: [], total: 0, images: [] }
+  if (text === null) return { slug, dir: noteDir(slug), exists: false, version, title: work.title, tags: [], blocks: [], findings: [], chars: [], total: 0, images: [] }
   const { meta, blocks } = parseDraft(text)
   const clean = blocks.map(({ start, end, ...b }) => b)
   let findings: Finding[] = []
@@ -177,8 +148,6 @@ export function noteView(work: Work): NoteView | undefined {
     eyecatch: meta.eyecatch,
     blocks: clean,
     findings,
-    outline: outline.sections,
-    outlineVersion: outline.version,
     chars: sectionChars(clean),
     total: clean.reduce((s, b) => s + b.chars, 0),
     images: imagesInOrder(clean, slug),
@@ -238,12 +207,11 @@ export function renameDraft(from: string, wanted: string): string {
   return name
 }
 
-/** 公開済みの記事を原稿に写す。made/ に構成や聴衆役の記録があれば一緒に戻す。決まった名前を返す */
-export function reviseFromArchive(archiveDir: string, wanted: string, made: string | null): string {
+/** 公開済みの記事を原稿に写す。決まった名前を返す */
+export function reviseFromArchive(archiveDir: string, wanted: string): string {
   let name = wanted
   for (let i = 2; existsSync(noteDir(name)); i++) name = `${wanted}-${i}`
   mkdirSync(noteDir(name), { recursive: true })
-  if (made && existsSync(made)) for (const f of ['outline.yaml', 'readers.yaml', 'feedback.yaml', 'reads']) if (existsSync(join(made, f))) cpSync(join(made, f), join(noteDir(name), f), { recursive: true })
   if (existsSync(join(archiveDir, 'assets'))) cpSync(join(archiveDir, 'assets'), join(noteDir(name), 'assets'), { recursive: true })
   writeText(draftFile(name), readText(join(archiveDir, 'index.md'))!)
   return name

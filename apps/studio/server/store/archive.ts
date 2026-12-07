@@ -3,12 +3,13 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import YAML from 'yaml'
-import type { Archive } from '../../shared/api.ts'
 // @ts-expect-error JS のモジュール (型が無い)
 import { splitFrontMatter } from '../../../../tools/notes/src/lint.mjs'
 // @ts-expect-error JS のモジュール (型が無い)
 import { renderBody } from '../../../../tools/notes/src/render.mjs'
 import { places } from '../infra/config.ts'
+
+export type Archive = { dir: string; title: string; publishedAt: string; url: string | null; eyecatch: string | null; tags: string[]; chars: number; html?: string }
 
 const DIR = /^\d{4}-\d{2}-\d{2}-/
 const isArticle = (name: string) => DIR.test(name) && existsSync(join(places.archive, name, 'index.md'))

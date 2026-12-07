@@ -5,12 +5,15 @@
 //   material.md     話者が話した文と添付を、原文のまま溜める。毎回の Claude に全文で渡す
 //   chat.jsonl      会話の表示用の記録
 //   runs.jsonl      実行の記録。番と失敗を導く
+//   review.yaml     選んでいない指摘。選び終えたら reviews.jsonl に移す
+//   genan.md        始めたときに写した、原案の話した記録 (記事と発表)
 //   files/          話者が貼った画像
 //   made/           公開した記事の原稿のフォルダ (制作の記録。正はアーカイブ)
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import YAML from 'yaml'
-import type { ChatEntry, Kind, Proposals, Step, Work } from '../../shared/types.ts'
+import type { ChatEntry, Kind, Proposals, Review, Step, Work } from '../../shared/types.ts'
+import { STEPS, STEP_LABEL } from '../../shared/types.ts'
 import { places } from '../infra/config.ts'
 import { conflict, notFound } from '../infra/errors.ts'
 import { readText, versionOf, writeText, yamlText } from '../infra/files.ts'
@@ -20,6 +23,8 @@ export const workDir = (id: string) => join(places.works, id)
 export const workFile = (id: string) => join(workDir(id), 'work.yaml')
 export const proposalsFile = (id: string) => join(workDir(id), 'proposals.yaml')
 export const materialFile = (id: string) => join(workDir(id), 'material.md')
+export const genanMaterialFile = (id: string) => join(workDir(id), 'genan.md')
+export const reviewFile = (id: string) => join(workDir(id), 'review.yaml')
 export const chatFile = (id: string) => join(workDir(id), 'chat.jsonl')
 export const runsFile = (id: string) => join(workDir(id), 'runs.jsonl')
 export const filesDir = (id: string) => join(workDir(id), 'files')
@@ -51,8 +56,8 @@ export function readWork(id: string): { work: Work; version: string } {
   if (text === null) throw notFound(`作品（${id}）が見つかりません`)
   const work = (YAML.parse(text) ?? {}) as Work
   work.decided ??= {}
-  // 記事の構成の段は 2026-11 に外した。その段にいた作品は原稿の段で続ける
-  if (work.kind === 'note' && (work.step as string) === 'outline') work.step = 'draft'
+  // 伝えたいことと構成の段は 2026-12 にプロットに変えた。その段にいた作品は、プロットから続ける
+  if (!STEPS[work.kind].includes(work.step)) work.step = STEPS[work.kind][0]
   return { work, version: versionOf(text) }
 }
 
@@ -82,9 +87,9 @@ export function updateWork(id: string, fn: (w: Work) => void, base?: string): Wo
   return work
 }
 
-export function createWork(kind: Kind, title = ''): Work {
+export function createWork(kind: Kind, init: Partial<Work> = {}): Work {
   const id = newId()
-  const work: Work = { id, kind, title, createdAt: now(), updatedAt: now(), step: 'core', decided: kind === 'talk' ? { scope: 'internal' } : {} }
+  const work: Work = { id, kind, title: '', createdAt: now(), updatedAt: now(), step: STEPS[kind][0], decided: kind === 'talk' ? { scope: 'internal' } : {}, ...init }
   if (kind === 'note') work.note = { slug: id }
   mkdirSync(filesDir(id), { recursive: true })
   writeText(workFile(id), HEADER + yamlText(work))
@@ -113,16 +118,41 @@ export function writeProposals(id: string, fn: (p: Proposals) => void) {
 
 // ---------------------------------------------------------------- 材料と会話
 
-const STEP_NAME: Record<Step, string> = { core: '伝えたいこと', outline: '構成', draft: '原稿', publish: '公開', storyboard: '絵コンテ', slides: 'スライド', present: '発表' }
-
 export function appendMaterial(id: string, step: Step, text: string, files: string[] = []) {
   const at = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Tokyo' }).slice(0, 16)
-  const lines = [`\n## ${at}（${STEP_NAME[step]}）\n`, text.trim()]
+  const lines = [`\n## ${at}（${STEP_LABEL[step]}）\n`, text.trim()]
   if (files.length) lines.push('', ...files.map((f) => `- 添付: ${f}`))
   appendFileSync(materialFile(id), lines.join('\n') + '\n')
 }
 
 export const readMaterial = (id: string) => readText(materialFile(id)) ?? ''
+/** 始めたときに写した、原案の話した記録 */
+export const readGenanMaterial = (id: string) => readText(genanMaterialFile(id)) ?? ''
+/** このステップで話したことだけ。原稿の書き手に、前のステップで話したことを渡さないため */
+export function materialOfStep(id: string, step: Step): string {
+  return readMaterial(id)
+    .split(/\n(?=## \d{4}-\d{2}-\d{2} )/)
+    .filter((s) => s.startsWith('## ') && s.split('\n')[0].endsWith(`（${STEP_LABEL[step]}）`))
+    .join('\n')
+}
+
+// ---------------------------------------------------------------- レビューの指摘
+
+export function readReview(id: string): Review | null {
+  try {
+    return (YAML.parse(readText(reviewFile(id)) ?? '') ?? null) as Review | null
+  } catch {
+    return null
+  }
+}
+export const writeReview = (id: string, r: Review) => writeText(reviewFile(id), yamlText(r))
+/** 選び終えた指摘を、採ったものの id と一緒に記録に移す */
+export function closeReview(id: string, taken: string[]) {
+  const r = readReview(id)
+  if (!r) return
+  appendFileSync(join(workDir(id), 'reviews.jsonl'), JSON.stringify({ ...r, closedAt: now(), taken }) + '\n')
+  rmSync(reviewFile(id), { force: true })
+}
 
 export function readChat(id: string): ChatEntry[] {
   const text = readText(chatFile(id))
@@ -153,8 +183,8 @@ export type RunRecord = {
   at: string
   type: 'start' | 'end'
   step: Step | 'shipped'
-  /** reads は聴衆役の読み、ingest は取り込み、claude は会話 */
-  what: 'claude' | 'reads' | 'ingest' | 'deploy'
+  /** review はレビュー役、ingest は取り込み、claude は会話。reads は 2026-12 に外した聴衆役の読み */
+  what: 'claude' | 'review' | 'reads' | 'ingest' | 'deploy'
   result?: 'done' | 'failed' | 'stopped' | 'timeout' | 'interrupted'
   message?: string
   sessionId?: string
@@ -192,7 +222,7 @@ export function openRuns(id: string): RunRecord[] {
 
 /**
  * 作品の費用。claude -p が返す費用はセッションの累計なので、セッションごとに最後の値を取って足す。
- * 聴衆役の読みなど、セッションを持たない実行はそのまま足す
+ * レビューなど、セッションを持たない実行はそのまま足す
  */
 /** 待たせている話者の文。studio が止まっても残すため */
 export const queueFile = (id: string) => join(workDir(id), 'queue.json')

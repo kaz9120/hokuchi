@@ -1,4 +1,4 @@
-// 作品の中身の置き場。記事は notes/<名前>/、発表は社内なら hokuchi-private/talks/、公開なら talks/
+// 作品の中身の置き場。原案と予告編は作品のフォルダの中だけ。記事は notes/<名前>/、発表は社内なら hokuchi-private/talks/、公開なら talks/
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Work } from '../../shared/types.ts'

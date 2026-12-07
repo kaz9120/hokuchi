@@ -20,17 +20,24 @@ process.env.HOKUCHI_SITE_BUILD = join(import.meta.dirname, 'fake-build.mjs')
 process.env.HOKUCHI_WRANGLER = join(import.meta.dirname, 'fake-wrangler.mjs')
 process.env.FAKE_WRANGLER_LOG = join(root, 'wrangler.log')
 process.env.HOKUCHI_NOTES_CLI = join(import.meta.dirname, 'fake-sync.mjs')
+process.env.HOKUCHI_AGY_BIN = join(import.meta.dirname, 'fake-agy.mjs')
+process.env.HOKUCHI_DESIGN = join(root, 'design')
+cpSync(join(import.meta.dirname, '../../../design'), join(root, 'design'), { recursive: true })
 mkdirSync(join(root, 'archive'), { recursive: true })
 writeFileSync(join(root, 'archive', 'slugs.json'), '{}')
 mkdirSync(join(root, 'private', 'works'), { recursive: true })
 
-const { Studio, addNeta, listNeta, trashNeta, refuseAction, cleanLearning, lastHeadOf } = await import('../server/flow/service.ts')
+const { Studio, addNeta, listNeta, trashNeta, refuseAction } = await import('../server/flow/service.ts')
 const { changedSince, saveStamps } = await import('../server/store/stamps.ts')
 const { claudeArgs } = await import('../server/claude/runner.ts')
-const { writableOf, readDenyOf } = await import('../server/claude/context.ts')
+const { systemPrompt, writableOf, readDenyOf } = await import('../server/claude/context.ts')
 const { turnOf, choresOf, askOf, ADVANCES } = await import('../server/flow/steps.ts')
 const { readWork, readChat, readProposals, appendRun, workFile, updateWork, writeProposals } = await import('../server/store/works.ts')
-const { migrate } = await import('../server/store/migrate.ts')
+const { TABLE, STATES, EVENTS, refusal, stateOf } = await import('../shared/flow.ts')
+const { readDesign, addPrevent, editPrevent } = await import('../server/store/design.ts')
+const { saveSeries } = await import('../server/store/series.ts')
+const { unknownNumbers } = await import('../server/flow/review.ts')
+const { createWork, appendMaterial, readReview, writeReview } = await import('../server/store/works.ts')
 const { PRIVATE } = await import('../server/infra/config.ts')
 
 let studio: InstanceType<typeof Studio>
@@ -41,13 +48,30 @@ after(async () => {
   await studio.conductor.stopAll()
 })
 
-/** Claude の番でなくなるまで待つ */
+/** Claude の番でなくなるまで待つ (レビューも含む) */
 async function idle(id: string, ms = 8000) {
   const end = Date.now() + ms
-  while (studio.conductor.busy(id)) {
+  while (['making', 'checking'].includes(studio.state(readWork(id).work))) {
     if (Date.now() > end) throw new Error('Claude の番のまま終わりませんでした')
     await new Promise((r) => setTimeout(r, 50))
   }
+}
+
+const PLOT = { reader: { who: 'AI でスライドを作ってみた人', knows: '画像生成', stuck: '細かな直し' }, question: 'なぜ作り直し始めたのか', opening: '良いツールだった。でも新しさが無かった', move: { before: '既存のツールを作った', event: '劣化版に見えた', after: '準備から考え直した' }, ending: '出発点が AI の前のままだったから', path: ['ロゴがずれた'] }
+
+/** 決まった原案 */
+async function genan(text = '7月にツールを作って、10月に作り直した') {
+  const id = studio.start(text)
+  await idle(id)
+  await studio.press(id, 'decide-genan')
+  return id
+}
+
+/** 原案から作った記事か発表 (プロットの案が出たところ) */
+async function made(kind: 'note' | 'talk', text = '') {
+  const id = studio.make(await genan(), kind, text)
+  await idle(id)
+  return id
 }
 
 test('Claude には、作品の置き場だけを書ける権限と、話者の設定を読まない引数を渡す', () => {
@@ -74,35 +98,260 @@ test('確定した値 (work.yaml) と材料は、Claude が書ける場所に入
   assert.equal(deny.length, 0)
 })
 
-test('記事を始めると、話した文と画像が材料と会話に入り、Claude の返事のあとは話者の番になる', async () => {
+test('話して始めると原案になり、話した文と画像が材料と会話に入り、Claude の返事のあとは話者の番になる', async () => {
   const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
-  const id = studio.start('note', '音声入力を再開した話を書きたい', [{ name: 'a.png', data: png }])
+  const id = studio.start('音声入力を再開した話を書きたい', [{ name: 'a.png', data: png }])
   assert.equal(studio.view(id).turn, 'claude')
   await idle(id)
   const v = studio.view(id)
-  assert.equal(v.turn, 'you')
-  assert.equal(v.ask, '伝えたいことを選ぶ')
-  assert.equal(v.proposals.core?.[0].text, '道具が合うかは、仕事のやり方で変わる')
+  assert.equal(v.work.kind, 'genan')
+  assert.equal(v.state, 'reading')
+  assert.equal(v.ask, '候補を選ぶ')
+  assert.ok(v.proposals.genan?.view)
   assert.deepEqual(v.chat.map((c) => c.role), ['you', 'claude'])
   assert.ok(readFileSync(join(PRIVATE, 'works', id, 'material.md'), 'utf8').includes('音声入力を再開した話'))
-  assert.ok(existsSync(join(PRIVATE, 'notes', id, 'assets')))
   const call = JSON.parse(readFileSync(log, 'utf8').trim().split('\n').at(-1)!)
   assert.equal(call.cwd, join(import.meta.dirname, '../../..'), 'リポジトリで起こす (スキルを読ませる)')
   assert.ok(call.args.join(' ').includes('音声入力を再開した話'), '材料を全文で渡す')
 })
 
-test('同じ材料から、もう一方の作品を始めると、材料の原文と確定した伝えたいことが写り、元の作品と結ばれる', async () => {
-  const src = studio.start('talk', '将棋の大会の話をしたい')
+test('表: すべてのマスに、行き先か、起きない理由がある。話者の番からは、話者が出られる', () => {
+  const states = Object.keys(STATES) as (keyof typeof STATES)[]
+  for (const ev of Object.keys(EVENTS) as (keyof typeof EVENTS)[])
+    for (const st of states) {
+      const cell = TABLE[ev]?.[st]
+      assert.ok(cell, `${ev} × ${st} のマスが無い`)
+      if ('never' in cell) assert.ok(cell.never.length > 3)
+      else assert.ok(cell.to.length && (cell.to.length === 1 || cell.when), `${ev} × ${st}: 行き先が分かれるなら条件を書く`)
+    }
+  for (const st of states.filter((s) => STATES[s].turn === 'you')) assert.ok((Object.keys(EVENTS) as (keyof typeof EVENTS)[]).some((e) => EVENTS[e].by === 'you' && !refusal(st, e)))
+  for (const st of states.filter((s) => STATES[s].turn === 'ai')) assert.ok(!refusal(st, 'failed') && !refusal(st, 'stop'), `${st} は失敗と中止を受ける`)
+})
+
+test('表: 話者が起こすイベントを、サーバで全部のマスに起こし、表の行き先になるか、表の理由で断るかを確かめる', async () => {
+  const finding = { by: 'fable' as const, at: 'x', step: 'genan' as const, findings: [{ id: 'f1', rule: '見方', problem: '一般論' }] }
+  const into: Record<string, () => Promise<string>> = {
+    reading: async () => {
+      const id = studio.start('読む番')
+      await idle(id)
+      return id
+    },
+    making: async () => {
+      const id = studio.start('つくる番 #待つ')
+      return id
+    },
+    checking: async () => {
+      const id = studio.start('確かめる番')
+      await idle(id)
+      writeProposals(id, (p) => (p.genan = { view: '#待つ', stories: [{ text: 'x' }] }))
+      await studio.press(id, 'review', { by: 'fable' })
+      return id
+    },
+    choosing: async () => {
+      const id = studio.start('選ぶ番')
+      await idle(id)
+      writeReview(id, finding)
+      return id
+    },
+    decided: () => genan(),
+    dropped: async () => {
+      const id = studio.start('やめる番')
+      await idle(id)
+      await studio.press(id, 'drop')
+      return id
+    },
+  }
+  const fire: Record<string, (id: string) => unknown> = {
+    talk: (id) => studio.say(id, { text: '話を足す' }),
+    review: (id) => studio.press(id, 'review', { by: 'fable' }),
+    chose: (id) => studio.press(id, 'choose-findings', { take: ['f1'] }),
+    decide: (id) => studio.press(id, 'decide-genan'),
+    stop: (id) => studio.stop(id),
+    drop: (id) => studio.press(id, 'drop'),
+  }
+  for (const [st, make] of Object.entries(into))
+    for (const [ev, go] of Object.entries(fire)) {
+      const id = await make()
+      const at = `${ev} × ${st}`
+      assert.equal(studio.state(readWork(id).work), st, at)
+      const cell = TABLE[ev as 'talk'][st as 'reading']
+      if ('never' in cell) await assert.rejects(async () => go(id), (e: Error) => e.message === cell.never, at)
+      else {
+        await go(id)
+        // 止めるときだけ、プロセスが終わるのを待つ。ほかは押した直後の状態を見る (待つと、次の状態に進んでから見てしまう)
+        const end = Date.now() + (ev === 'stop' ? 8000 : 0)
+        while (!cell.to.includes(studio.state(readWork(id).work)) && Date.now() < end) await new Promise((r) => setTimeout(r, 20))
+        assert.ok(cell.to.includes(studio.state(readWork(id).work)), `${at} → ${studio.state(readWork(id).work)}`)
+      }
+      if (['making', 'checking'].includes(studio.state(readWork(id).work))) studio.stop(id)
+      await idle(id, 15000)
+    }
+})
+
+test('原案は、見方と支える話がそろわないと決められない。話を足すと開き直り、前に決めた中身は残る', async () => {
+  const id = studio.start('まとめて')
+  await idle(id)
+  await assert.rejects(studio.press(id, 'decide-genan', { decided: { genan: { view: '', stories: [] } } }), /見方/)
+  await assert.rejects(studio.press(id, 'decide-genan', { decided: { genan: { view: '見方', stories: [] } } }), /支える話/)
+  await studio.press(id, 'decide-genan')
+  assert.equal(studio.view(id).state, 'decided')
+  assert.equal(studio.view(id).turn, 'shipped', 'やることには並ばない')
+  const before = readWork(id).work.decided.genan
+  studio.say(id, { text: 'そのあと起きたこと' })
+  await idle(id)
+  assert.equal(studio.view(id).state, 'reading')
+  assert.deepEqual(readWork(id).work.decided.genan, before)
+})
+
+test('原案から記事と発表を作れる。始めたときの写しを持ち、あとで原案が変わっても変わらず、新しくなったことだけを知らせる', async () => {
+  const src = await genan()
+  const note = studio.make(src, 'note')
+  await idle(note)
+  const talk = studio.make(src, 'talk', 'BuriKaigi で 20 分話す')
+  await idle(talk)
+  assert.equal(readWork(note).work.from, src)
+  assert.ok(readFileSync(join(PRIVATE, 'works', note, 'genan.md'), 'utf8').includes('7月にツールを作って'))
+  assert.deepEqual(studio.view(src).family.map((f) => [f.kind, f.rel]).sort(), [['note', 'made'], ['talk', 'made']])
+  assert.equal(studio.view(note).genanNewer, false)
+  const copy = readWork(note).work.decided.genan
+  studio.say(src, { text: '新しい話' })
   await idle(src)
-  updateWork(src, (w) => (w.decided.core = '走り続けることが難しい'))
-  const id = studio.derive(src)
+  await studio.press(src, 'decide-genan', { decided: { genan: { view: '変わった見方', stories: [{ text: '新しい話' }] } } })
+  assert.deepEqual(readWork(note).work.decided.genan, copy)
+  assert.equal(studio.view(note).genanNewer, true)
+  await assert.rejects(studio.press(src, 'drop'), /出どころ/, '作ったものがある原案はやめられない')
+})
+
+test('記事の書き手には、プロットだけを渡す。話した記録・原案・選ばなかった案は、渡さず、読ませない', async () => {
+  const id = await made('note', 'プロットの相談で話したこと')
+  await studio.press(id, 'decide-plot', { decided: { plot: PLOT } })
   await idle(id)
   const w = readWork(id).work
-  assert.equal(w.kind, 'note')
-  assert.equal(w.from, src)
-  const m = readFileSync(join(PRIVATE, 'works', id, 'material.md'), 'utf8')
-  assert.ok(m.includes('将棋の大会の話をしたい'), '元の材料の原文を写す')
-  assert.ok(m.includes('走り続けることが難しい'), '確定した伝えたいことを写す')
+  const sys = systemPrompt(w, 'draft', true)
+  assert.ok(sys.includes(PLOT.question) && sys.includes(PLOT.move.event))
+  assert.ok(!sys.includes('7月にツールを作って、10月に作り直した'), '話した記録を渡さない')
+  assert.ok(!sys.includes('プロットの相談で話したこと'), '前の段で話したことを渡さない')
+  assert.ok(!sys.includes(w.decided.genan!.view), '原案を渡さない')
+  assert.equal(readProposals(id).proposals.plots, undefined, '選ばなかった案を、書き手が読むファイルに残さない')
+  const deny = readDenyOf(w, 'draft')
+  for (const f of ['material.md', 'genan.md', 'chat.jsonl', 'work.yaml', 'plots.yaml']) assert.ok(deny.includes(join(PRIVATE, 'works', id, f)), f)
+  assert.ok(deny.includes(join(PRIVATE, 'works', w.from!) + '/'), '元の原案の作品')
+  assert.ok(!deny.includes(join(PRIVATE, 'works', id, 'proposals.yaml')), '候補のファイルは読める')
+  // 原稿の段で話したことは渡す
+  studio.say(id, { text: '原稿を読んで話した直し' })
+  await idle(id)
+  assert.ok(systemPrompt(readWork(id).work, 'draft', true).includes('原稿を読んで話した直し'))
+  // 絵コンテには全部渡す
+  const talk = await made('talk')
+  await studio.press(talk, 'decide-plot', { decided: { plot: PLOT, scope: 'internal' }, talkDir: '2026_12_30_x_試す' })
+  await idle(talk)
+  const t = systemPrompt(readWork(talk).work, 'storyboard', true)
+  assert.ok(t.includes('7月にツールを作って') && t.includes(PLOT.question))
+  assert.ok(existsSync(join(PRIVATE, 'talks', '2026_12_30_x_試す', 'assets')))
+})
+
+test('定義と 5 つの条件は、プロットの頼みとレビュー役が同じファイルから読む', async () => {
+  const id = await made('note')
+  const c = readDesign().conditions
+  assert.equal(c.length, 5)
+  const sys = systemPrompt(readWork(id).work, 'plot', true)
+  for (const x of c) assert.ok(sys.includes(x.check))
+  await studio.press(id, 'review', { by: 'fable' })
+  await idle(id)
+  const call = readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((l) => l.stdin).at(-1)
+  for (const x of c) assert.ok(call.stdin.includes(x.check))
+  assert.equal(call.args[call.args.indexOf('--model') + 1], 'claude-fable-5-2')
+})
+
+test('指摘は採るか見送るかを話者が選ぶ。採ったものだけを新しいセッションで直し、本文に無い引用は出さない', async () => {
+  const id = await made('note')
+  await studio.press(id, 'decide-plot', { decided: { plot: PLOT } })
+  await idle(id)
+  const session = readWork(id).work.sessions?.draft
+  await studio.press(id, 'review', { by: 'gemini' })
+  assert.equal(studio.view(id).state, 'checking')
+  assert.equal(studio.view(id).turn, 'claude')
+  await idle(id)
+  const v = studio.view(id)
+  assert.equal(v.state, 'choosing')
+  assert.equal(v.review?.findings.length, 2)
+  assert.equal(v.review?.findings[0].quote, '本文を書いた')
+  assert.equal(v.review?.findings[1].quote, undefined, '本文に無い引用は出さない')
+  await assert.rejects(studio.press(id, 'to-publish'), /先に出た指摘/)
+  await studio.press(id, 'choose-findings', { take: ['f1'] })
+  await idle(id)
+  assert.equal(readReview(id), null)
+  const call = readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).at(-1)
+  assert.ok(call.prompt.includes('言い回しが硬い') && !call.prompt.includes('無い文への指摘'))
+  assert.notEqual(readWork(id).work.sessions?.draft, session)
+  assert.match(readFileSync(join(PRIVATE, 'works', id, 'reviews.jsonl'), 'utf8'), /"taken":\["f1"\]/)
+})
+
+test('確かめている間に止めると、あとから届いた答えは捨てる。失敗したら理由を出して話者の番に戻す', async () => {
+  const id = studio.start('x')
+  await idle(id)
+  writeProposals(id, (p) => (p.genan = { view: '#待つ', stories: [{ text: 'x' }] }))
+  await studio.press(id, 'review', { by: 'fable' })
+  studio.stop(id)
+  assert.equal(studio.view(id).state, 'reading')
+  await new Promise((r) => setTimeout(r, 300))
+  assert.equal(readReview(id), null)
+  writeProposals(id, (p) => (p.genan = { view: '#失敗', stories: [{ text: 'x' }] }))
+  await studio.press(id, 'review', { by: 'fable' })
+  await idle(id)
+  const last = readChat(id).at(-1)!
+  assert.equal(last.tone, 'error')
+  assert.equal(last.retry?.action, 'review')
+  assert.equal(studio.view(id).state, 'reading')
+})
+
+test('話した記録とプロットに無い数字を、原稿の段落に出す', () => {
+  const w = createWork('note')
+  appendMaterial(w.id, 'plot', '重さは２４０gで、1,000円だった。https://example.com/999')
+  assert.deepEqual(unknownNumbers(w, '240gの台を 1000円で買い、30分使った。![図](assets/20260101.png)'), ['30'])
+})
+
+test('予告編は本編から作り、4 つと文がそろわないと流せない。公開した本編に予告編が無ければ、やることに出す', async () => {
+  const note = await made('note')
+  await studio.press(note, 'decide-plot', { decided: { plot: PLOT } })
+  await idle(note)
+  updateWork(note, (w) => {
+    w.shipped = { at: '2026-12-10T00:00:00Z', by: 'note' }
+    w.recorded = true
+  })
+  assert.ok(studio.home().undelivered.some((u) => u.id === note))
+  const id = studio.make(note, 'trailer')
+  await idle(id)
+  assert.ok(!studio.home().undelivered.some((u) => u.id === note))
+  const sys = systemPrompt(readWork(id).work, 'trailer', true)
+  assert.ok(sys.includes(PLOT.question) && sys.includes('本文を書いた'), 'プロットと本編を渡す')
+  await assert.rejects(studio.press(id, 'decide-trailer', { decided: { trailer: { to: '記事' } } }), /次にしてほしいこと/)
+  await studio.press(id, 'decide-trailer', { decided: { trailer: { to: '記事', action: '読む', fact: '3か月で作り直した', leave: PLOT.question, form: 'x', text: '文' } } })
+  assert.equal(readWork(id).work.step, 'deliver')
+  await assert.rejects(studio.press(id, 'posted', { url: 'まだ' }), /URL/)
+  await studio.press(id, 'posted', { url: 'https://x.com/a/status/1' })
+  assert.equal(studio.view(id).turn, 'shipped')
+})
+
+test('防ぎたいことは、見つけ方と落ちた例が無いと足せない。頭のコメントは残る', () => {
+  const n = readDesign().prevent.length
+  assert.throws(() => addPrevent({ at: '本文', prevent: 'x', check: '', fail: 'y' }), /見つけ方/)
+  assert.throws(() => addPrevent({ at: '本文', prevent: 'x', check: 'y', fail: '' }), /落ちた例/)
+  addPrevent({ at: '本文', prevent: '新しく防ぐ', check: '見つける', fail: '落ちた' })
+  assert.equal(readDesign().prevent.length, n + 1)
+  assert.match(readFileSync(join(root, 'design', 'prevent.yaml'), 'utf8'), /^# 防ぎたいこと/)
+  editPrevent('新しく防ぐ', null)
+  assert.equal(readDesign().prevent.length, n)
+})
+
+test('シリーズに付けた原案から作った本編が、シリーズに並ぶ。いちばん近い日付をホームに出す', async () => {
+  const s = saveSeries({ name: 'ひまわり', question: 'どこまで戦えるか', milestones: [{ date: '2999-05-03', what: '選手権' }, { date: '2000-01-01', what: '過ぎた' }] })
+  const src = await genan()
+  await studio.press(src, 'set-series', { series: s.id })
+  const note = studio.make(src, 'note')
+  await idle(note)
+  assert.ok(studio.series()[0].works.some((w) => w.id === note))
+  assert.equal(studio.home().next?.what, '選手権')
 })
 
 test('スライドを作る段と直す段では、他のトークを読ませない。自分のトークと、ほかの段は拒まない', () => {
@@ -113,27 +362,26 @@ test('スライドを作る段と直す段では、他のトークを読ませ�
   const deny = readDenyOf(w, 'slides')
   assert.ok(deny.some((d: string) => d.includes('2026_01_02_b_他')))
   assert.ok(!deny.some((d: string) => d.includes('2026_01_01_a_自分')))
-  assert.deepEqual(readDenyOf(w, 'core'), [])
+  assert.deepEqual(readDenyOf(w, 'storyboard'), [])
 })
 
-test('伝えたいことを決めないと原稿へ進めない。進むと値を確定し、新しいセッションで次を頼む', async () => {
-  const id = studio.start('note', 'テスト')
-  await idle(id)
-  await assert.rejects(studio.press(id, 'decide-core', { decided: { core: '' } }), /伝えたいことを決めて/)
-  const before = readWork(id).work.sessions?.core
-  await studio.press(id, 'decide-core', { decided: { core: '道具が合うかは、仕事のやり方で変わる', reader: { who: 'エンジニア' } } })
+test('プロットの欄がそろわないと原稿へ進めない。進むと値を確定し、新しいセッションで次を頼む', async () => {
+  const id = await made('note')
+  await assert.rejects(studio.press(id, 'decide-plot', { decided: { plot: { ...PLOT, ending: '' } } }), /終わり/)
+  const before = readWork(id).work.sessions?.plot
+  await studio.press(id, 'decide-plot', { decided: { plot: PLOT } })
   const w = readWork(id).work
   assert.equal(w.step, 'draft')
-  assert.equal(w.decided.core, '道具が合うかは、仕事のやり方で変わる')
+  assert.equal(w.decided.plot?.question, PLOT.question)
   await idle(id)
   const after = readWork(id).work.sessions?.draft
   assert.ok(after && after !== before, 'ステップごとにセッションを分ける')
 })
 
 test('Claude の作業中は進む操作も原稿の直しも受け付けない', async () => {
-  const id = studio.start('note', 'テスト #待つ')
-  await assert.rejects(studio.press(id, 'decide-core', { decided: { core: 'x' } }), /作業中/)
-  assert.throws(() => studio.editProposals(id, { takeaway: 'x' }), /作業中/)
+  const id = studio.start('テスト #待つ')
+  await assert.rejects(studio.press(id, 'decide-genan'), /作業中/)
+  assert.throws(() => studio.editProposals(id, { asks: ['x'] }), /作業中/)
   studio.stop(id)
   await idle(id, 15000)
   const last = readChat(id).at(-1)!
@@ -142,7 +390,7 @@ test('Claude の作業中は進む操作も原稿の直しも受け付けない'
 })
 
 test('候補のファイルが YAML として読めなくなったら、実行の前の形に戻して知らせる', async () => {
-  const id = studio.start('note', '最初')
+  const id = studio.start('最初')
   await idle(id)
   studio.say(id, { text: '直して #壊す' })
   await idle(id)
@@ -151,7 +399,7 @@ test('候補のファイルが YAML として読めなくなったら、実行�
 })
 
 test('途中で終わったら 1 回だけやり直し、それでもだめなら理由を出して話者の番にする', async () => {
-  const id = studio.start('note', 'だめ #失敗')
+  const id = studio.start('だめ #失敗')
   await idle(id)
   const chat = readChat(id)
   assert.ok(chat.some((c) => /もう一度だけ試します/.test(c.text)))
@@ -160,7 +408,7 @@ test('途中で終わったら 1 回だけやり直し、それでもだめな�
 })
 
 test('話者が直した所は次の実行に添え、返事が終わったら消す', async () => {
-  const id = studio.start('note', '最初')
+  const id = studio.start('最初')
   await idle(id)
   studio.outsideChange(id, 'notes/x/index.md')
   assert.equal(readWork(id).work.changes?.length, 1)
@@ -172,25 +420,26 @@ test('話者が直した所は次の実行に添え、返事が終わったら�
 })
 
 test('studio が止まって終わりの記録が無い実行は、起動時に中断したことにする', () => {
-  const id = studio.start('note', 'x')
-  appendRun(id, { id: 'zz', type: 'start', step: 'core', what: 'claude' })
+  const id = studio.start('x')
+  appendRun(id, { id: 'zz', type: 'start', step: 'genan', what: 'claude' })
   studio.recover()
   assert.ok(readChat(id).some((c) => /中断しました/.test(c.text)))
 })
 
-test('番: 出した記録があっても片付けが残る間は話者の番。済めば出した', () => {
+test('番: 出した記録があっても、記録が残る間は話者の番。済めば出した', () => {
   const base: any = { kind: 'note', step: 'publish', decided: {}, shipped: { at: 'x', by: 'note' } }
-  assert.deepEqual(choresOf({ ...base, learned: false }, {}, true), ['学びの案を出してもらう', '変更を記録する'])
-  assert.equal(turnOf({ ...base }, false, ['変更を記録する']), 'you')
-  assert.equal(turnOf({ ...base, learned: true }, false, []), 'shipped')
-  assert.equal(turnOf({ ...base, revising: true }, false, []), 'you')
-  assert.equal(turnOf({ ...base }, true, []), 'claude')
-  assert.equal(turnOf({ ...base, dropped: { at: 'x' } }, false, []), 'dropped')
+  const at = (w: any, making = false) => stateOf({ dropped: !!w.dropped, making, checking: false, findings: false, decided: !!w.shipped && !w.revising })
+  assert.deepEqual(choresOf(base, true), ['変更を記録する'])
+  assert.equal(turnOf(base, at(base), false, ['変更を記録する']), 'you')
+  assert.equal(turnOf(base, at(base), false, []), 'shipped')
+  assert.equal(turnOf({ ...base, revising: true }, at({ ...base, revising: true }), false, []), 'you')
+  assert.equal(turnOf(base, at(base, true), false, []), 'claude')
+  assert.equal(turnOf({ ...base, dropped: { at: 'x' } }, at({ ...base, dropped: {} }), false, []), 'dropped')
 })
 
 test('社内の発表は、発表する日を過ぎても勝手に出したにせず、聞く', () => {
   const w: any = { kind: 'talk', step: 'present', decided: { scope: 'internal', event: { date: '2020-01-01' } } }
-  assert.equal(askOf(w, {}, 'you', []), '発表したか、日を直すかを決める')
+  assert.equal(askOf(w, {}, 'reading', 'you', []), '発表したか、日を直すかを決める')
 })
 
 test('進む操作の表は、記事と発表で全ステップをつなぐ', () => {
@@ -203,7 +452,7 @@ test('進む操作の表は、記事と発表で全ステップをつなぐ', ()
 test('ネタは neta/ に Markdown で入り、作品にしたら一覧から消える', () => {
   const file = addNeta('発表資料を AI にも届ける')
   assert.ok(listNeta().some((n) => n.file === file))
-  const id = studio.start('note', '発表資料を AI にも届ける', [], file)
+  const id = studio.start('発表資料を AI にも届ける', [], file)
   assert.ok(!listNeta().some((n) => n.file === file))
   assert.equal(readWork(id).work.seed, file)
   const other = addNeta('別のネタ')
@@ -211,42 +460,20 @@ test('ネタは neta/ に Markdown で入り、作品にしたら一覧から消
   assert.ok(!listNeta().some((n) => n.file === other))
 })
 
-test('旧 studio の企画シートを作品に写す。元のファイルは残す', () => {
-  const id = '2026-10-19-test'
-  mkdirSync(join(PRIVATE, 'works', id), { recursive: true })
-  writeFileSync(join(PRIVATE, 'works', id, 'brief.yaml'), 'id: 2026-10-19-test\nkind: talk\ntitle: 社内の発表\ncreatedAt: 2026-10-19T00:00:00Z\nfields:\n  event: 社内勉強会\n  date: 2026-10-19\n  duration: 5分\n  publish: 社内向け\n  oneLiner: 伝えたいこと\ngates: {}\n')
-  assert.ok(migrate().includes(id))
-  const w = readWork(id).work
-  assert.equal(w.decided.scope, 'internal')
-  assert.equal(w.decided.event?.minutes, 5)
-  assert.equal(w.decided.core, '伝えたいこと')
-  assert.ok(existsSync(join(PRIVATE, 'works', id, 'brief.yaml')))
-  assert.ok(existsSync(workFile(id)))
-  assert.deepEqual(migrate(), [], '2 回目は何もしない')
-})
-
-test('学びの案の先頭の印は落とし、同じ作品の 2 行目からは (同) にする', () => {
-  assert.equal(cleanLearning('- (同) 体感は言い切らない'), '体感は言い切らない')
-  assert.equal(cleanLearning('(2026-11-15「題」) 数字は画像の表記のまま\n書く'), '数字は画像の表記のまま 書く')
-  const file = '- (2026-11-15「題」) 一つ目\n- (同) 二つ目\n'
-  assert.equal(lastHeadOf(file), '(2026-11-15「題」)')
-  assert.equal(lastHeadOf('- (2026-11-08「別」) x\n'), '(2026-11-08「別」)')
-})
-
-test('状態 × イベントの表の「起きない」マスは、サーバが断る', () => {
+test('表の外の操作 (公開・記録) も、押せない状態ならサーバが断る', () => {
   const note: any = { kind: 'note', step: 'draft', decided: {} }
   assert.match(refuseAction(note, 'ship-note', false, {})!, /できません/)
   assert.match(refuseAction(note, 'to-publish', true, {})!, /作業中/)
   assert.equal(refuseAction({ ...note, step: 'publish' }, 'ship-note', false, {}), null)
-  assert.match(refuseAction({ ...note, shipped: { at: 'x', by: 'note' } }, 'record', false, {})!, /できません/, '学びが済むまで記録できない')
-  assert.equal(refuseAction({ ...note, shipped: { at: 'x', by: 'note' }, learned: true }, 'record', false, {}), null)
+  assert.match(refuseAction(note, 'record', false, {})!, /できません/)
+  assert.equal(refuseAction({ ...note, shipped: { at: 'x', by: 'note' } }, 'record', false, {}), null)
   const talk: any = { kind: 'talk', step: 'present', decided: { scope: 'public' }, shipped: { at: 'x', by: 'site' } }
   assert.match(refuseAction(talk, 'set-scope', false, {})!, /できません/, 'サイトに出した発表は社内に戻せない')
   assert.match(refuseAction({ ...talk, step: 'slides', shipped: null }, 'presented', false, {})!, /できません/)
 })
 
 test('前の実行が止まったら、終わったら送る文は送らずに残す', async () => {
-  const id = studio.start('note', 'だめ #失敗')
+  const id = studio.start('だめ #失敗')
   studio.say(id, { text: 'あとで送る文' })
   await idle(id)
   const v = studio.view(id)
@@ -258,8 +485,7 @@ test('前の実行が止まったら、終わったら送る文は送らずに�
 })
 
 test('画面を閉じていた間に外で直したファイルも、次の実行に添える', async () => {
-  const id = studio.start('note', '最初')
-  await idle(id)
+  const id = await made('note')
   const w = readWork(id).work
   saveStamps(w)
   writeFileSync(join(PRIVATE, 'notes', w.note!.slug, 'index.md'), '---\ntitle: x\n---\n\n外で書いた\n')
@@ -271,7 +497,7 @@ test('画面を閉じていた間に外で直したファイルも、次の実�
 })
 
 test('続きのセッションでは材料を作品の文脈に入れない (キャッシュを効かせる)', async () => {
-  const id = studio.start('note', '最初の話はとても大事な材料')
+  const id = studio.start('最初の話はとても大事な材料')
   await idle(id)
   studio.say(id, { text: '次の話' })
   await idle(id)
@@ -282,9 +508,8 @@ test('続きのセッションでは材料を作品の文脈に入れない (キ
   assert.ok(!sys.includes('最初の話はとても大事な材料'))
 })
 
-test('公開した記事の URL を貼ると、名前を足して取り込み、原稿を作品に移して学びを頼む。待たせた文は作品のフォルダに残る', async () => {
-  const id = studio.start('note', '取り込みを試す記事')
-  await idle(id)
+test('公開した記事の URL を貼ると、名前を足して取り込み、原稿を作品に移して振り返りを頼む。待たせた文は作品のフォルダに残る', async () => {
+  const id = await made('note')
   updateWork(id, (w) => {
     w.step = 'publish'
     w.note = { slug: 'ship-test' }
@@ -303,7 +528,7 @@ test('公開した記事の URL を貼ると、名前を足して取り込み、
   assert.ok(existsSync(join(PRIVATE, 'works', id, 'made', 'index.md')), '原稿は作品の made/ に移る')
   assert.ok(!existsSync(join(PRIVATE, 'notes', 'ship-test')))
   assert.ok(work.touched?.includes('articles/note/2026-11-15-ship-test'))
-  // 学びを頼んでいる間に話した文は、作品のフォルダに残り、起動し直すと送らずに残した文として戻る
+  // 振り返りを頼んでいる間に話した文は、作品のフォルダに残り、起動し直すと送らずに残した文として戻る
   studio.say(id, { text: '取り込み中に話す' })
   assert.match(readFileSync(join(PRIVATE, 'works', id, 'queue.json'), 'utf8'), /取り込み中に話す/)
   const again = new Studio(() => {})
@@ -315,8 +540,7 @@ test('公開した記事の URL を貼ると、名前を足して取り込み、
 
 /** 発表の作品を、トークのフォルダつきで指定のステップに置く */
 function talkAt(step: 'storyboard' | 'slides' | 'present', scope: 'public' | 'internal', text = '発表を試す') {
-  const id = studio.start('talk', text)
-  return idle(id).then(() => {
+  return made('talk', text).then((id) => {
     const dir = `2026_12_01_t${id.slice(-4)}_試す`
     const base = scope === 'public' ? join(root, 'talks') : join(PRIVATE, 'talks')
     mkdirSync(join(base, dir), { recursive: true })
@@ -341,7 +565,7 @@ test('社内の発表を公開にすると、トークのフォルダを公開�
   await assert.rejects(() => Promise.resolve(studio.press(id, 'set-scope', { scope: 'internal' })), /社内に戻せません|できません/)
 })
 
-test('社内の発表は「発表した」で出したになり、学びを頼む。学びが済むと、作品が変えたファイルだけを記録する', async () => {
+test('社内の発表は「発表した」で出したになり、作品が変えたファイルだけを記録する', async () => {
   const repo = join(root, 'repo')
   mkdirSync(join(repo, 'articles/note'), { recursive: true })
   execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repo })
@@ -352,12 +576,7 @@ test('社内の発表は「発表した」で出したになり、学びを頼�
   await studio.press(id, 'presented')
   await idle(id)
   assert.equal(readWork(id).work.shipped?.by, 'presented')
-  updateWork(id, (w) => (w.learned = false))
-  await assert.rejects(() => Promise.resolve(studio.press(id, 'record')), /学びの案を選び終えて|できません/)
-  updateWork(id, (w) => {
-    w.learned = true
-    w.touched = ['articles/note/mine.md']
-  })
+  updateWork(id, (w) => (w.touched = ['articles/note/mine.md']))
   process.env.GIT_AUTHOR_NAME = process.env.GIT_COMMITTER_NAME = 't'
   process.env.GIT_AUTHOR_EMAIL = process.env.GIT_COMMITTER_EMAIL = 't@example.com'
   await studio.press(id, 'record')
@@ -374,7 +593,6 @@ test('サイトに出した発表を手直しすると、出したあとでも�
   updateWork(id, (w) => {
     w.presented = { at: '2026-12-01' }
     w.shipped = { at: '2026-12-01', by: 'site' }
-    w.learned = true
     w.recorded = true
   })
   assert.equal(studio.view(id).turn, 'shipped')
@@ -402,9 +620,8 @@ test('サイトに出すと、見た目が変わったら止まって件数を�
   assert.equal(readFileSync(join(root, 'wrangler.log'), 'utf8').trim(), 'deploy')
 })
 
-test('公開した記事を改稿すると、アーカイブを原稿の置き場に写して原稿のステップに戻る', async () => {
-  const id = studio.start('note', '改稿を試す')
-  await idle(id)
+test('公開した記事に追記すると、アーカイブを原稿の置き場に写して原稿のステップに戻る', async () => {
+  const id = await made('note')
   const dir = join(root, 'archive', '2026-11-15-revise-test')
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, 'index.md'), '---\ntitle: 改稿する題\nnote_url: https://note.com/someone/n/nrev1\n---\n\n公開した本文\n')
@@ -412,7 +629,6 @@ test('公開した記事を改稿すると、アーカイブを原稿の置き�
     w.step = 'publish'
     w.note = { slug: 'revise-test', key: 'nrev1' }
     w.shipped = { at: '2026-11-15', by: 'note', ref: '2026-11-15-revise-test' }
-    w.learned = true
     w.recorded = true
   })
   await studio.press(id, 'revise')
@@ -425,7 +641,7 @@ test('公開した記事を改稿すると、アーカイブを原稿の置き�
 })
 
 test('「止めて送る」は走っている実行を止め、待たせずに新しい文を送る', async () => {
-  const id = studio.start('note', '長い作業 #待つ')
+  const id = studio.start('長い作業 #待つ')
   await new Promise((r) => setTimeout(r, 300))
   studio.say(id, { text: '割り込む文', mode: 'interrupt' })
   await idle(id, 15000)
@@ -435,7 +651,7 @@ test('「止めて送る」は走っている実行を止め、待たせずに�
 })
 
 test('同時に走らせるのは 2 本まで。3 本目は順番待ちになり、前が終わると走る', async () => {
-  const ids = [studio.start('note', 'ひとつめ #待つ'), studio.start('note', 'ふたつめ #待つ'), studio.start('note', 'みっつめ')]
+  const ids = [studio.start('ひとつめ #待つ'), studio.start('ふたつめ #待つ'), studio.start('みっつめ')]
   assert.equal(studio.view(ids[2]).live.state, 'queued')
   studio.stop(ids[0])
   const end = Date.now() + 8000

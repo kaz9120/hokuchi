@@ -17,7 +17,6 @@ import { watchDir } from './infra/watch.ts'
 import { Studio } from './flow/service.ts'
 import { routes } from './http/routes.ts'
 import { Sessions } from './http/sessions.ts'
-import { migrate } from './store/migrate.ts'
 
 let site
 try {
@@ -26,9 +25,6 @@ try {
   console.error((e as Error).message)
   process.exit(1)
 }
-
-const migrated = migrate()
-if (migrated.length) console.log(`  企画シートから移した作品: ${migrated.join(', ')}`)
 
 let sessions: Sessions
 const studio = new Studio((id) => {

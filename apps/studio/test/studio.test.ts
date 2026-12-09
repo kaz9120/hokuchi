@@ -80,8 +80,10 @@ async function made(kind: 'note' | 'talk', text = '') {
 }
 
 test('Claude には、作品の置き場だけを書ける権限と、話者の設定を読まない引数を渡す', () => {
-  const args = claudeArgs({ prompt: 'x', sessionId: null, system: 's', writable: ['/p/works/a/proposals.yaml', '/p/notes/a/'], denyWrite: ['/p/notes/a/outline.yaml'] }, 'sess')
+  const args = claudeArgs({ prompt: 'x', sessionId: null, system: 's', writable: ['/p/works/a/proposals.yaml', '/p/notes/a/'], denyWrite: ['/p/notes/a/outline.yaml'] }, 'sess', '/tmp/system.md')
   const at = (k: string) => args[args.indexOf(k) + 1]
+  assert.ok(!args.includes('x'), '頼みは引数に入れない (長い材料で引数の上限を超えるため、標準入力で渡す)')
+  assert.equal(at('--append-system-prompt-file'), '/tmp/system.md')
   assert.equal(at('--setting-sources'), 'project')
   assert.equal(at('--permission-mode'), 'dontAsk')
   const allowed = args.slice(args.indexOf('--allowedTools') + 1, args.indexOf('--disallowedTools'))
@@ -90,7 +92,7 @@ test('Claude には、作品の置き場だけを書ける権限と、話者の�
   assert.ok(!allowed.some((a) => a.startsWith('Write(')), 'Write(...) の規則は照合されないので使わない')
   assert.ok(!allowed.some((a) => a === 'Edit' || a === 'Write' || a === 'Bash'), '書き込みと Bash を丸ごと許していない')
   assert.ok(!allowed.some((a) => /git|deploy|wrangler/.test(a)))
-  const denied = args.slice(args.indexOf('--disallowedTools') + 1, args.indexOf('--append-system-prompt'))
+  const denied = args.slice(args.indexOf('--disallowedTools') + 1, args.indexOf('--append-system-prompt-file'))
   assert.ok(denied.includes('Edit(//p/notes/a/outline.yaml)'))
   assert.ok(denied.some((d) => d.includes('git commit')) && denied.some((d) => d.includes('deploy')))
   assert.equal(at('--session-id'), 'sess')
@@ -117,7 +119,7 @@ test('話して始めると原案になり、話した文と画像が材料と�
   assert.ok(readFileSync(join(PRIVATE, 'works', id, 'material.md'), 'utf8').includes('音声入力を再開した話'))
   const call = JSON.parse(readFileSync(log, 'utf8').trim().split('\n').at(-1)!)
   assert.equal(call.cwd, join(import.meta.dirname, '../../..'), 'リポジトリで起こす (スキルを読ませる)')
-  assert.ok(call.args.join(' ').includes('音声入力を再開した話'), '材料を全文で渡す')
+  assert.ok(call.system.includes('音声入力を再開した話'), '材料を全文で渡す')
 })
 
 test('表: すべてのマスに、行き先か、起きない理由がある。話者の番からは、話者が出られる', () => {
@@ -460,7 +462,7 @@ test('話者が直した所は次の実行に添え、返事が終わったら�
   studio.say(id, { text: '続けて' })
   await idle(id)
   const call = JSON.parse(readFileSync(log, 'utf8').trim().split('\n').at(-1)!)
-  assert.ok(call.args.join(' ').includes('外で変わった: notes/x/index.md'))
+  assert.ok((call.system + call.prompt).includes('外で変わった: notes/x/index.md'))
   assert.equal(readWork(id).work.changes?.length, 0)
 })
 
@@ -549,7 +551,7 @@ test('続きのセッションでは材料を作品の文脈に入れない (キ
   await idle(id)
   const calls = readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l))
   const last = calls.at(-1)
-  const sys = last.args[last.args.indexOf('--append-system-prompt') + 1]
+  const sys = last.system
   assert.ok(last.args.includes('--resume'))
   assert.ok(!sys.includes('最初の話はとても大事な材料'))
 })

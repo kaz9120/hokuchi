@@ -7,6 +7,9 @@
 // この組み合わせでも、話者の CLAUDE.md とリポジトリのスキルは読み込まれる (claude -p で試して確かめた)
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { CLAUDE_BIN, MODEL, PRIVATE, repoRoot } from '../infra/config.ts'
 
 export type RunEvent =
@@ -20,7 +23,7 @@ export type RunOptions = {
   prompt: string
   /** 続きから話すセッション。無ければ新しく作る */
   sessionId?: string | null
-  /** 作品のことを Claude に伝える文。--append-system-prompt に渡す */
+  /** 作品のことを Claude に伝える文。ファイルに書いて --append-system-prompt-file で渡す */
   system: string
   /** 書いてよいディレクトリとファイル (絶対パス)。ディレクトリは末尾を / にする */
   writable: string[]
@@ -71,11 +74,12 @@ export function readRules(paths: string[]): string[] {
   return paths.map((p) => `Read(${p.endsWith('/') ? `/${p}**` : `/${p}`})`)
 }
 
-/** claude -p に渡す引数。テストで固定する */
-export function claudeArgs({ prompt, sessionId, system, writable, denyWrite = [], denyRead = [] }: Omit<RunOptions, 'onEvent'>, session: string): string[] {
+/** claude -p に渡す引数。テストで固定する。
+ *  頼みは標準入力で、作品の文脈はファイルで渡す。引数で渡すと、材料の全文や貼られた HTML で
+ *  「argument too large (maximum 122880 bytes)」になり、実行ごと落ちた (2026-11) */
+export function claudeArgs({ sessionId, writable, denyWrite = [], denyRead = [] }: Omit<RunOptions, 'onEvent'>, session: string, systemFile: string): string[] {
   return [
     '-p',
-    prompt,
     '--output-format',
     'stream-json',
     '--verbose',
@@ -95,8 +99,8 @@ export function claudeArgs({ prompt, sessionId, system, writable, denyWrite = []
     ...DENIED_TOOLS,
     ...writeRules(denyWrite),
     ...readRules(denyRead),
-    '--append-system-prompt',
-    system,
+    '--append-system-prompt-file',
+    systemFile,
     ...(sessionId ? ['--resume', sessionId] : ['--session-id', session]),
   ]
 }
@@ -138,7 +142,12 @@ export function runEnv(): NodeJS.ProcessEnv {
 export function startRun(opts: RunOptions): Run {
   const { sessionId, onEvent } = opts
   const session = sessionId ?? randomUUID()
-  const args = claudeArgs(opts, session)
+  // 文脈のファイルは実行ごとに作り、終わったら消す
+  const dir = join(tmpdir(), 'hokuchi-studio')
+  mkdirSync(dir, { recursive: true })
+  const systemFile = join(dir, `${session}-${Date.now()}.md`)
+  writeFileSync(systemFile, opts.system)
+  const args = claudeArgs(opts, session, systemFile)
   let child: ChildProcess
   let stopped = false
   let timedOut: string | null = null
@@ -149,7 +158,10 @@ export function startRun(opts: RunOptions): Run {
   let buf = ''
   let err = ''
   const done = new Promise<void>((resolve) => {
-    child = spawn(CLAUDE_BIN, args, { cwd: repoRoot, stdio: ['ignore', 'pipe', 'pipe'], env: runEnv() })
+    child = spawn(CLAUDE_BIN, args, { cwd: repoRoot, stdio: ['pipe', 'pipe', 'pipe'], env: runEnv() })
+    child.stdin!.on('error', () => {})
+    child.stdin!.end(opts.prompt)
+    child.on('close', () => rmSync(systemFile, { force: true }))
     onEvent({ type: 'started', sessionId: session })
     const finish = (e: RunEvent) => {
       if (finished) return

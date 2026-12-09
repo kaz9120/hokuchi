@@ -15,12 +15,12 @@ if (args[args.indexOf('--output-format') + 1] === 'json') {
   process.stdout.write(JSON.stringify({ result: '{"findings":[{"where":"案 1","rule":"問い","problem":"誰でも書ける","fix":"直す"}]}', total_cost_usd: 0.01 }))
   process.exit(0)
 }
-const prompt = args[args.indexOf('-p') + 1] ?? ''
-const system = args[args.indexOf('--append-system-prompt') + 1] ?? ''
+const prompt = readFileSync(0, 'utf8')
+const system = readFileSync(args[args.indexOf('--append-system-prompt-file') + 1], 'utf8')
 const session = args.includes('--resume') ? args[args.indexOf('--resume') + 1] : args[args.indexOf('--session-id') + 1]
 const proposals = system.match(/候補を書くファイル: (.+)/)?.[1]
 const draft = system.match(/いまのステップ: 原稿/) && system.match(/記事の原稿のフォルダ: (.+)/)?.[1]
-note({ prompt })
+note({ prompt, system })
 const out = (o) => process.stdout.write(JSON.stringify(o) + '\n')
 out({ type: 'system', subtype: 'init', session_id: session })
 if (prompt.includes('#失敗')) process.exit(3)

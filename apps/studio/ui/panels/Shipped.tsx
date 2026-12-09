@@ -1,5 +1,5 @@
 // 出した後の面。出したものへの行き先、知らせる (予告編)、原案に戻す話、防ぎたいことの案、変更の記録
-import { Check, ExternalLink, GitCommitHorizontal, Upload } from 'lucide-react'
+import { Check, ExternalLink, GitCommitHorizontal, Presentation, Upload } from 'lucide-react'
 import { Button } from 'takibi-design-system'
 import { Made } from './Made'
 import { PreventForm } from './PreventForm'
@@ -30,6 +30,13 @@ export function Shipped({ ctx }: { ctx: WorkCtx }) {
           <LinkButton variant="secondary" href={`https://slides.y-kaz.com/${ctx.view.talk.slug}/`}>
             <ExternalLink aria-hidden />
             slides.y-kaz.com で開く
+          </LinkButton>
+        )}
+        {/* 公開したあとも、同じ資料でまた話せるように。サイトの公開用の画面には発表者ビューが無いので、手元の開発サーバを開く */}
+        {w.kind === 'talk' && ctx.view.talk?.stageUrl && (
+          <LinkButton variant="secondary" href={`${ctx.view.talk.stageUrl}?presenter`}>
+            <Presentation aria-hidden />
+            発表者ビュー
           </LinkButton>
         )}
         {w.kind === 'note' && (

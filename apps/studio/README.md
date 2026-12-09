@@ -57,7 +57,7 @@ apps/studio/scripts/install-launchd.sh   # ログイン時に常駐させる。-
 - 話者のユーザー設定 (包括 allow) と `.claude/settings.local.json` は読ませません (`--setting-sources project`)。許したもの以外は拒みます (`--permission-mode dontAsk`)。この設定でも、話者の CLAUDE.md とリポジトリのスキルは読み込まれます
 - 書けるのはその作品の置き場だけです。`proposals.yaml`、記事の原稿のフォルダ、発表のフォルダ、見出し画像の下地のフォルダ。Bash は lint・check・wave・eyecatch・typecheck の決まった形だけを許します
 - 権限は事故を防ぐ仕組みで、隔離ではありません。デプロイと GitHub の認証情報は、Claude の実行の環境変数から外します
-- セッションはステップごとに 1 本。同じステップの中は `--resume` で続けます。毎回の頭に、作品の文脈 (確定した値・候補の書き方・材料の全文・話者が直した所) を `--append-system-prompt` で渡します (`server/claude/context.ts`)
+- セッションはステップごとに 1 本。同じステップの中は `--resume` で続けます。毎回の頭に、作品の文脈 (確定した値・候補の書き方・材料の全文・話者が直した所) をファイルに書いて `--append-system-prompt-file` で渡します (`server/claude/context.ts`)。頼みは標準入力で渡します。引数で渡すと、長い材料で引数の上限を超えるためです
 - 作品ごとに 1 本、全体で同時に 2 本まで。1 回の実行は 60 分まで、出力が 15 分途切れたら止まったとみなします。絵コンテとスライドは、時間切れなら同じセッションで 3 回まで続けます
 - 実行の前に作品の YAML の写しを取り、YAML として読めなくなったファイルは写しに戻します
 

@@ -825,3 +825,32 @@ test('返事は、道具を使う前に書いた段も含めて会話に残す (
   const reply = readChat(id).filter((c) => c.role === 'claude').at(-1)!.text
   assert.ok(reply.includes('候補を書きました。') && reply.includes('最後の段。'), reply)
 })
+
+test('プロットの直し案が欄を省いたら、その欄は元のまま残す。問いの無い直し案は断る', async () => {
+  const { id } = await talkAt('storyboard', 'public')
+  updateWork(id, (w) => (w.decided.plot = { reader: { who: '人' }, question: '前の問い', opening: 'a', move: { before: 'b', event: 'c', after: 'd' }, ending: 'e', need: ['写真'] }))
+  writeProposals(id, (p) => (p.plotFix = { question: '新しい問い' } as any))
+  await studio.press(id, 'revise-plot')
+  const plot = readWork(id).work.decided.plot!
+  assert.equal(plot.question, '新しい問い')
+  assert.deepEqual(plot.need, ['写真'])
+  await idle(id)
+  writeProposals(id, (p) => (p.plotFix = { question: '' } as any))
+  await assert.rejects(() => Promise.resolve(studio.press(id, 'revise-plot')), /問いがありません/)
+})
+
+test('出す前の段は、入って最初の 1 回だけノートを読み直し、そのあとの発言は直しの段として扱う', async () => {
+  const { id } = await talkAt('slides', 'public')
+  await studio.press(id, 'ready')
+  await idle(id)
+  const sys = () => readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).at(-1).system as string
+  assert.match(sys(), /steps\/after\.md/)
+  studio.say(id, { text: 'コマ 2 を直して' })
+  await idle(id)
+  assert.match(sys(), /steps\/fix\.md/)
+})
+
+test('手元のサーバと画像の URL は開かない', async () => {
+  const { urlsIn } = await import('../server/infra/web.ts')
+  assert.deepEqual(urlsIn('http://localhost:5280/x と https://example.com/a.png と https://example.com/a・b'), ['https://example.com/a'])
+})

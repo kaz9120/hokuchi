@@ -4,12 +4,14 @@ import type { Plot } from '../../shared/types'
 import type { WorkCtx } from '../pages/Work'
 
 const FIELDS: [keyof Plot, string][] = [
+  ['reader', '届けたい人'],
   ['question', '問い'],
   ['opening', 'はじまり'],
   ['move', '動くところ'],
   ['ending', '終わり'],
   ['path', '通り道'],
   ['weight', '重さ'],
+  ['put', '置くもの'],
   ['flow', '流れ'],
   ['need', '要る実物'],
   ['out', '入れない話'],
@@ -26,7 +28,8 @@ export function PlotFix({ ctx }: { ctx: WorkCtx }) {
   const fix = ctx.view.proposals.plotFix
   const now = ctx.view.work.decided.plot
   if (!fix || !now) return null
-  const changed = FIELDS.filter(([k]) => text(fix[k]) !== text(now[k]))
+  // 直し案が省いた欄は元のまま残る (サーバが重ねる) ので、書いてある欄だけを比べる
+  const changed = FIELDS.filter(([k]) => fix[k] !== undefined && text(fix[k]) !== text(now[k]))
   return (
     <Callout variant="note">
       <CalloutTitle>プロットの直し案</CalloutTitle>

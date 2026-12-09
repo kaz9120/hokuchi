@@ -23,7 +23,7 @@ import { Conductor, type Job, type Kept } from './conductor.ts'
 import { advanceOf, askOf, choresOf, isOut, today, turnOf } from './steps.ts'
 import { REVIEWERS_OF, startReview, takenText, unknownNumbers } from './review.ts'
 import { hasBrowser, theSite } from '../infra/site.ts'
-import { fetchPage, urlsIn, type Fetched } from '../infra/web.ts'
+import { MAX_PAGES, fetchPage, urlsIn, type Fetched } from '../infra/web.ts'
 import { saveStamps, settle } from '../store/stamps.ts'
 
 const run = promisify(execFile)
@@ -348,7 +348,9 @@ export class Studio {
     // 開いている間は画面に出す。開けなくても話したことは送る (開けなかった URL として Claude に渡す)
     appendChat(id, { role: 'system', text: `貼られた URL を開いています: ${urls.join('、')}`, tone: 'info' })
     this.notify(id)
-    return Promise.all(urls.map(fetchPage))
+    const over = urls.slice(MAX_PAGES).map((url): Fetched => ({ url, error: `一度に開くのは ${MAX_PAGES} ページまで` }))
+    return Promise.all(urls.slice(0, MAX_PAGES).map(fetchPage))
+      .then((pages) => [...pages, ...over])
       .then((pages) => this.sayNow(id, args, pages))
       .catch((e) => {
         appendChat(id, { role: 'system', text: `話したことを送れませんでした: ${String((e as Error).message ?? e)}`, tone: 'error' })
@@ -358,6 +360,8 @@ export class Studio {
 
   private sayNow(id: string, { text, files = [], anchors = [], mode = 'after' }: { text: string; files?: Attachment[]; anchors?: Anchor[]; mode?: 'after' | 'interrupt' }, fetched: Fetched[]) {
     const { work } = readWork(id)
+    // ページを開いている間に状態が変わっていることがあるので、もう一度確かめる
+    this.guard(work, 'talk')
     let saved: string[] = []
     let pages: string[] = []
     this.write(id, () => {
@@ -412,6 +416,8 @@ export class Studio {
     // 作り直しの途中なら、候補にも足す (決めるときに候補で上書きされて消えないように)
     if (!g.settledAt && readProposals(genanId).proposals.genan) writeProposals(genanId, (p) => p.genan && (p.genan.stories = [...(p.genan.stories ?? []), story]))
     appendChat(genanId, { role: 'system', text: `${from}: ${text}`, tone: 'step' })
+    // 話した記録にも残す。次にこの原案から作るとき、照らし合わせで「記録に無い話」にならないように
+    appendMaterial(genanId, 'genan', `${from}:\n${text}`)
     this.notify(genanId)
   }
 
@@ -628,9 +634,14 @@ export class Studio {
           this.notify(id)
           return
         }
-        // 決まったプロットは話者が押したときだけ書く。後の段で問いや流れが変わったまま進むと、最後に「問いのずれ」として戻ってくるため
-        updateWork(id, (w) => (w.decided.plot = fix))
-        appendChat(id, { role: 'system', text: `プロットを直しました: ${fix.question}`, tone: 'step' })
+        // 決まったプロットは話者が押したときだけ書く。後の段で問いや流れが変わったまま進むと、最後に「問いのずれ」として戻ってくるため。
+        // 直し案が欄を省いていたら、その欄は元のまま残す
+        const next = { ...work.decided.plot!, ...fix }
+        if (!String(next.question ?? '').trim()) throw invalid('直し案に問いがありません')
+        updateWork(id, (w) => (w.decided.plot = next))
+        appendChat(id, { role: 'system', text: `プロットを直しました: ${next.question}`, tone: 'step' })
+        // 原稿は、骨組みを選んだときに Claude が書き直し済み。絵コンテとスライドは作り直しが重いので、押してから書き直す
+        if (work.step === 'draft') return this.notify(id)
         return this.conductor.ask(id, { prompt: 'プロットを直し案のとおりに直した。直したプロットに合わせて続けて', step: work.step })
       }
       case 'take-back':
@@ -777,7 +788,8 @@ export class Studio {
         return this.serverJob(id, '1 つの HTML と PDF に書き出しています', async () => {
           await run('node', ['packages/stage/cli.mjs', 'single', dir, ...(payload.present ? ['--present'] : [])], { cwd: repoRoot, maxBuffer: 20 << 20, timeout: 15 * 60_000 })
           // 社内の発表は、書き出せたことが終わりの印。ボタンを押したことではなく、HTML ができたことで決める
-          const done = work.decided.scope !== 'public' && work.step === 'present' && readdirSync(join(dir, 'out')).some((f) => f.endsWith('.html'))
+          const out = readdirSync(join(dir, 'out'))
+          const done = work.decided.scope !== 'public' && work.step === 'present' && out.some((f) => f.endsWith('.html')) && out.some((f) => f.endsWith('.pdf'))
           if (done)
             updateWork(id, (w) => {
               w.shipped = { at: new Date().toISOString(), by: 'exported' }
@@ -1025,7 +1037,12 @@ export class Studio {
       // URL はフォルダ名の日付とタグから作る (2026_12_10_findy_演題 → 2026-12-10-findy)
       const slug = basename(dir).split('_').slice(0, 4).join('-')
       const url = `${SLIDES_URL}/${slug}/`
-      const ok = await fetch(url, { cache: 'no-store' }).then((r) => r.ok, () => false)
+      // 反映まで数秒かかることがあるので、3 秒おきに 5 回まで見る
+      let ok = false
+      for (let i = 0; i < 5 && !ok; i++) {
+        if (i) await new Promise((r) => setTimeout(r, 3000))
+        ok = await fetch(url, { cache: 'no-store' }).then((r) => r.ok, () => false)
+      }
       if (!ok) throw new Error(`デプロイは終わりましたが、${url} が開けません。talk.tsx の public と、サイトの組み立ての記録を確かめてください`)
       updateWork(id, (w) => {
         w.deployBlocked = 0

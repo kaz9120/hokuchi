@@ -6,6 +6,8 @@ import { FORM_LABEL } from '../../shared/types.ts'
 import { askClaude, askGemini, type Asking } from '../infra/ask.ts'
 import { FABLE, GEMINI_THINK, GEMINI_WORDS, MODEL } from '../infra/config.ts'
 import { invalid } from '../infra/errors.ts'
+import { existsSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { readText, yamlText } from '../infra/files.ts'
 import { draftFile, parseDraft } from '../media/notes.ts'
 import { boardFile } from '../media/talks.ts'
@@ -37,11 +39,18 @@ export function targetOf(work: Work, p: Proposals = readProposals(work.id).propo
       const { meta, body } = parseDraft((work.note?.slug && readText(draftFile(work.note.slug))) || '')
       return body.trim() ? `題: ${meta.title ?? ''}\n\n${body.trim()}` : ''
     }
-    case 'storyboard':
-    case 'slides':
-    case 'present': {
+    case 'storyboard': {
       const dir = talkDirOf(work)
       return (dir && readText(boardFile(dir))) || ''
+    }
+    case 'slides':
+    case 'present': {
+      // 画面は絵コンテに写っていない言葉や図を持つことがあるので、シーンのコードも見せる
+      const dir = talkDirOf(work)
+      const board = (dir && readText(boardFile(dir))) || ''
+      const scenesDir = dir && join(dir, 'scenes')
+      const scenes = scenesDir && existsSync(scenesDir) ? readdirSync(scenesDir).filter((f) => f.endsWith('.tsx') && !f.startsWith('_')).map((f) => `## scenes/${f}\n${readText(join(scenesDir, f)) ?? ''}`).join('\n\n') : ''
+      return board ? `${board}${scenes ? `\n\n# 画面のコード (画面に出る言葉・図・ラベルを見る)\n${scenes}` : ''}` : ''
     }
     case 'trailer':
       return (p.trailers ?? []).map((x, i) => `# 案 ${i + 1} (${FORM_LABEL[x.form] ?? x.form})\n${yamlText(x)}`).join('\n')
@@ -90,7 +99,7 @@ type Plan = { ask: () => Asking; read: (answer: any) => Pick<Review, 'findings' 
 
 /** 発表の段で、話者がこの作品で話したこと。確かめ済みの事実と決めたことなので、レビュー役に蒸し返させない (2026-12 に、渡さずに頼んだ Fable が決めたことを危ないと指摘した) */
 const settledText = (work: Work, step: Step) =>
-  step === 'storyboard' || step === 'slides' || step === 'present'
+  step === 'draft' || step === 'storyboard' || step === 'slides' || step === 'present'
     ? `\n# 話者がこの作品で話したこと (確かめ済みの事実と、決めたこと。ここで決めたことは指摘しない)\n${readMaterial(work.id)}`
     : ''
 
@@ -124,7 +133,7 @@ ${target}`
   }
   if (by === 'blind') return blindPlan(work, target)
   if (by === 'fable') {
-    const prompt = `次の「${what}」を、下の${step === 'draft' || talkStep ? '「防ぎたいこと」' : '定義と「防ぎたいこと」'}に照らして、崩しにいってください。${talkStep ? '原案の ng (外に出さない範囲) に触れている所も挙げます。' : ''}
+    const prompt = `次の「${what}」を、下の${step === 'draft' || talkStep ? '「防ぎたいこと」' : '定義と「防ぎたいこと」'}に照らして、崩しにいってください。${work.decided.genan?.ng?.length ? '原案の ng (外に出さない範囲) に触れている所も挙げます。' : ''}
 ${step === 'plot' ? '問いは、5 つの条件を 1 つずつ確かめます。条件 4 は、書き手を別の人に替えた文を実際に作ってみて、同じ答えになるかで見ます。条件 5 は、その問いが人数を増やすために前提を下げていないかも見ます。\n' : ''}「見つけ方」のとおりに確かめ、外れている所だけを挙げてください。好みや、もっと良くする案は挙げません。点数と順位は付けません。案が複数あっても、どれが良いかは書きません。
 
 ${RETURN}
@@ -141,10 +150,10 @@ ${target}`
     const prompt = `あなたは編集者です。次の「原案」は、話者の見方と、それを支える話をまとめたものです。記事や発表のもとになります。
 
 話者の見方を変えたり、足したりしないでください。挙げるのは次の 2 つだけです。
-1. この見方に反対する人が最初に言うことのうち、原案が答えていないもの
+1. 見方と食い違う支える話
 2. 話と話の間で、理由が抜けている所
 
-fix には、話者に聞く質問を 1 つ書きます。
+反論への備えや、話を広げる問いは挙げません (原案は記事や発表の中身ではなく、そのもとです)。挙げるものが無ければ、無いと返します。fix には、話者に聞く質問を 1 つ書きます。
 
 ${RETURN}
 

@@ -7,6 +7,7 @@ import type { Change, Step, Work } from '../../shared/types.ts'
 import { KIND_LABEL, STEP_LABEL } from '../../shared/types.ts'
 import { PRIVATE, places, repoRoot, shownDir } from '../infra/config.ts'
 import { designText } from '../store/design.ts'
+import { readRuns } from '../store/works.ts'
 import { chatFile, genanMaterialFile, listWorkIds, materialFile, materialOfStep, proposalsFile, readChat, readGenanMaterial, readMaterial, readWork, reviewFile, runsFile, workDir, workFile } from '../store/works.ts'
 import { noteDir, talkDirOf } from '../store/places.ts'
 
@@ -53,9 +54,11 @@ function phaseOf(work: Work, step: Step | 'shipped'): Phase {
         todo: `承認した絵コンテから画面を作る。構成と言葉は変えない。テーマが mosh なら MOSH のテンプレート (テーマの背景・色・書体・ロゴの枠) に厳密に従う。シーンが 10 以下なら全部作ってから見せ、10 を超えるときは先に 3 か所 (steps/slides.md の 3) を作って見せる。bun run check ${talk ?? '<発表のフォルダ>'} --motion で撮った静止画を自分の目で見て、かっこよくなるまで直す。他のトークのシーンと、このトークの scenes/ にある下書きは、見た目の参考にしない。返事に進み具合と、確かめていないことを書く`,
       }
     case 'present': {
-      // 出す前の段。ノートを読み直し、原案に戻す話を挙げる。話者がコマを指して直しを頼んだら、直しの規則で直す
-      const back = work.from ? '発表にあって原案に無い話を proposals.yaml の back に、話者の直しから見つけた新しい「防ぎたいこと」を prevent に 1 つまで書く。無ければ書かない。' : ''
-      return { dir: 'crafting-presentation', file: 'after', todo: `ノートを${work.decided.scope === 'public' ? '公開物' : '配布物'}として読み直して直す。${back}話者がコマを指して直しを頼んだときは steps/fix.md を開き、その規則で直して check を回す` }
+      // 出す前の段。入って最初の 1 回 (「このスライドで出す」) だけノートを読み直す。そのあとの発言と、出したあとの手直しは直しの段として扱う
+      const reread = !work.reworking && !readRuns(work.id).some((r) => r.type === 'end' && r.step === 'present' && r.result === 'done')
+      if (!reread) return talk && hasLook(talk) ? lookedPhase(talk) : { dir: 'crafting-presentation', file: 'fix', todo: '指されたコマを直し、check を回す' }
+      const back = work.from ? '発表にあって原案に無い話を proposals.yaml の back に、話者の直しから見つけた新しい「防ぎたいこと」を prevent に 1 つまで書く。無ければ書かない' : ''
+      return { dir: 'crafting-presentation', file: 'after', todo: `ノートを${work.decided.scope === 'public' ? '公開物' : '配布物'}として読み直して直す。${back}` }
     }
     case 'trailer':
     case 'deliver':
@@ -63,7 +66,8 @@ function phaseOf(work: Work, step: Step | 'shipped'): Phase {
     default: {
       const back = work.from ? '公開した本編にあって原案に無い話を proposals.yaml の back に、話者の直しから見つけた新しい「防ぎたいこと」を prevent に 1 つまで書く。無ければ書かない' : '返事だけを書く。原案の無い作品なので、back は書かない'
       if (work.kind === 'note') return { dir: 'writing-note', file: 'retro', todo: `公開版 (articles/note/ のこの記事) と原稿 (${shownDir(join(workDir(work.id), 'made'))}) の差を読む。${back}` }
-      return { dir: 'crafting-presentation', file: 'after', todo: `${work.decided.scope === 'public' ? 'ノートを公開物として読み直して直す (発表後の 1)。' : ''}${back}` }
+      // ノートの読み直しは出す前に済んでいる。出したあとに話されたことは、原案に戻す話として拾う
+      return { dir: 'crafting-presentation', file: 'after', todo: back }
     }
   }
 }
@@ -172,7 +176,9 @@ function inputs(work: Work, step: Step | 'shipped', fresh: boolean): string {
   const own = (t: string) => `## 話者がこの作品で話したこと (原文。誤変換は文脈から読み直す)\n${fresh ? t || '(まだ無い)' : '(この会話の中にある)'}`
   const d = work.decided
   const plot = d.plot ? `## 決まったプロット (話者が選んだ。変えない)\n${yaml(d.plot)}` : ''
-  if (work.kind === 'note' && step === 'draft' && !work.revising) return [plot, own(materialOfStep(work.id, 'draft'))].filter(Boolean).join('\n\n')
+  // 原案の外に出さない範囲は、原案を読ませない記事の書き手にも渡す
+  const ng = d.genan?.ng?.length ? `## 外に出さない範囲 (原案の ng。本文・画面・ノートに書かない)\n${d.genan.ng.map((x) => `- ${x}`).join('\n')}` : ''
+  if (work.kind === 'note' && step === 'draft' && !work.revising) return [plot, ng, own(materialOfStep(work.id, 'draft'))].filter(Boolean).join('\n\n')
   const parts = [d.genan ? `## 原案${work.kind === 'genan' ? ' (前に決めたもの)' : ' (始めたときの写し。変えない)'}\n${yaml(d.genan)}` : '', plot, d.trailer ? `## 決まった予告編\n${yaml(d.trailer)}` : '', d.core ? `## 伝えたいこと\n${d.core}` : '']
   const told = readGenanMaterial(work.id)
   if (told) parts.push(`## ${work.kind === 'trailer' ? '本編' : '原案のもとになった、話した記録'} (原文)\n${fresh ? short(told, genanMaterialFile(work.id)) : '(この会話の中にある)'}`)
@@ -254,6 +260,14 @@ ${fresh ? replies || '(まだ無い)' : '(この会話の中にある)'}
 `
 }
 
+const PLOT_FIX = `plotFix:                     # 問い・終わり・流れが変わるときだけ。決まったプロットを直した全体を書く (欄を省くと元のまま)。話者が押すと差し替わる
+  question: …
+`
+
+const BACK = `back: [本編にあって、原案に無い話]
+prevent: {at: 本文, prevent: 防ぎたいこと, check: 見つけ方, fail: 落ちた例}   # at は 原案 / プロット / 本文 / 予告編
+`
+
 const SHAPES: Record<Step | 'shipped', string> = {
   genan: `genan:
   view: 見方を 1 文
@@ -288,23 +302,15 @@ talkDir: 2027_01_08_タグ_演題   # 発表だけ
 picked: {trailer: 0}
 `,
   deliver: '',
-  draft: `plotFix:                     # 問い・終わり・流れが変わるときだけ。決まったプロットを直した全体を書く。話者が押すと差し替わる
-  question: …
-  (ほかの欄は、決まったプロットと同じ形)
-`,
+  draft: PLOT_FIX,
   publish: `title: [{text: …, note: …}]
 tags: [エンジニア, …]
 slug: [{text: voice-input-again, note: …}]
 motif: [{text: …, note: …}]  # 見出し画像のモチーフ
 picked: {title: 0, slug: 0}
 `,
-  storyboard: `plotFix:                     # 問い・終わり・流れが変わるときだけ。決まったプロットを直した全体を書く。話者が押すと差し替わる
-  question: …
-  (ほかの欄は、決まったプロットと同じ形)
-`,
-  slides: '',
-  present: '',
-  shipped: `back: [公開した本編にあって、原案に無い話]
-prevent: {at: 本文, prevent: 防ぎたいこと, check: 見つけ方, fail: 落ちた例}   # at は 原案 / プロット / 本文 / 予告編
-`,
+  storyboard: PLOT_FIX,
+  slides: PLOT_FIX,
+  present: BACK,
+  shipped: BACK,
 }

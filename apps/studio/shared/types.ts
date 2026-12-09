@@ -46,7 +46,7 @@ export const ngOf = (g?: { ng?: string[] } | null) => (g?.ng ?? []).map((x) => x
 /** プロットの直し案を重ねる。空の値 (null・空文字) は省いたものとして元を残し、届けたい人と動くところは中の欄ごとに重ねる。サーバと画面が同じ重ね方を使う */
 export function mergePlot(now: Plot, fix: Partial<Plot>): Plot {
   // 欄ではなく 1 つの文で書かれた届けたい人・動くところは、重ねずに捨てる (文字ごとに分けて重ねないように)
-  const keep = <T extends object>(o: T | undefined) => (o && typeof o === 'object' ? (Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && v !== '')) as Partial<T>) : {})
+  const keep = <T extends object>(o: T | undefined): Partial<T> => (o && typeof o === 'object' ? (Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && v !== '')) as Partial<T>) : {})
   const { reader: _r, move: _m, ...given } = keep(fix)
   return { ...now, ...given, reader: { ...now.reader, ...keep(fix.reader) }, move: { ...now.move, ...keep(fix.move) } }
 }

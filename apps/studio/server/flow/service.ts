@@ -389,7 +389,7 @@ export class Studio {
     const prompt = [
       anchors.length ? `指している場所:\n${anchors.map((a) => `- ${a.label}${a.quote ? `「${a.quote}」` : ''}`).join('\n')}` : '',
       saved.length ? `貼った画像: ${saved.map((f) => join(workDir(id), f)).join('、')}${assetsDirOf(work) ? `（${assetsDirOf(work)} にも写した）` : ''}` : '',
-      pages.length ? `貼った URL は studio がブラウザで開き、本文をファイルに残した。WebFetch で取り直さず、このファイルを読む: ${pages.map((f) => join(workDir(id), f)).join('、')}` : '',
+      pages.length ? `貼った URL は studio がブラウザで開き、本文と最初の画面のスクリーンショットをファイルに残した。WebFetch で取り直さず、このファイルを読む: ${pages.map((f) => join(workDir(id), f)).join('、')}` : '',
       unread.length ? `studio のブラウザでも開けなかった URL: ${unread.join('、')}。中身が要るなら、話者に本文かスクリーンショットを貼ってもらう` : '',
       text,
     ]
@@ -421,10 +421,21 @@ export class Studio {
     if (!ok.length) return []
     mkdirSync(filesDir(work.id), { recursive: true })
     const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
+    const assets = assetsDirOf(work)
     return ok.map((f, i) => {
-      const name = `${stamp}-web${i + 1}.md`
-      writeFileSync(join(filesDir(work.id), name), `# ${f.title}\n\n- URL: ${f.url}\n- 取った日時: ${new Date().toISOString()}\n\n${f.text}\n`)
-      return `files/${name}`
+      const name = `${stamp}-web${i + 1}`
+      let shot = ''
+      if (f.shot) {
+        writeFileSync(join(filesDir(work.id), `${name}.png`), f.shot)
+        // 発表や記事にそのまま置けるよう、画像と同じく assets/ にも写す
+        if (assets) {
+          mkdirSync(assets, { recursive: true })
+          copyFileSync(join(filesDir(work.id), `${name}.png`), join(assets, `${name}.png`))
+        }
+        shot = `- 最初の画面のスクリーンショット: files/${name}.png${assets ? ` (assets/${name}.png にも写した)` : ''}\n`
+      }
+      writeFileSync(join(filesDir(work.id), `${name}.md`), `# ${f.title}\n\n- URL: ${f.url}\n- 取った日時: ${new Date().toISOString()}\n${shot}\n${f.text}\n`)
+      return `files/${name}.md`
     })
   }
 

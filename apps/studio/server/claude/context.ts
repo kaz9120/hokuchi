@@ -58,7 +58,7 @@ function phaseOf(work: Work, step: Step | 'shipped'): Phase {
       const reread = !work.reworking && !readRuns(work.id).some((r) => r.type === 'end' && r.step === 'present' && r.what === 'claude' && r.result === 'done')
       if (!reread) return talk && hasLook(talk) ? lookedPhase(talk) : { dir: 'crafting-presentation', file: 'fix', todo: '指されたコマを直し、check を回す' }
       const back = work.from ? '発表にあって原案に無い話を proposals.yaml の back に、話者の直しから見つけた新しい「防ぎたいこと」を prevent に 1 つまで書く。無ければ書かない' : ''
-      return { dir: 'crafting-presentation', file: 'after', todo: `ノートを${work.decided.scope === 'public' ? '公開物' : '配布物'}として読み直して直す。${back}` }
+      return { dir: 'crafting-presentation', file: 'after', todo: `ノートを${work.decided.scope === 'public' ? '公開物' : '配布物'}として読み直して直す。${back}読み直したら、話者に「${work.decided.scope === 'public' ? 'サイトに出す' : 'HTML と PDF に書き出す'}」を押すよう頼む` }
     }
     case 'trailer':
     case 'deliver':

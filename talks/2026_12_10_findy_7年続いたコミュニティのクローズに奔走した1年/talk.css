@@ -1,0 +1,957 @@
+/* このトークの見た目。クラスは cl- (close) で始める */
+
+/* ---- イベントの写真 (world)。表紙から構造図の矢印の先へ移り、支援が終わると色が抜ける ---- */
+.cl-event-photo {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 380px;
+  padding: 8px;
+  background: #f5f1e6;
+  border-radius: 6px;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.55);
+  transform-origin: 0 0;
+  transition: transform 1.2s cubic-bezier(0.25, 0.8, 0.35, 1), opacity 0.9s, filter 1.2s;
+}
+.cl-event-photo img {
+  display: block;
+  width: 100%;
+  border-radius: 3px;
+}
+.cl-event-photo-none {
+  opacity: 0;
+  transform: translate(862px, 330px) rotate(-2deg);
+}
+.cl-event-photo-on {
+  transform: translate(862px, 312px) rotate(-2deg);
+}
+.cl-event-photo-ash {
+  transform: translate(862px, 312px) rotate(-2deg);
+  filter: grayscale(1) brightness(0.45);
+}
+
+/* ---- QR ---- */
+.cl-qr {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 6px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.5);
+}
+.cl-qr img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cl-qr-caption {
+  position: absolute;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--accent-strong);
+}
+
+/* ---- 構造図 (world) ---- */
+.cl-wires {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.cl-wires path {
+  fill: none;
+  stroke-linecap: round;
+  transition: opacity 0.8s, stroke 0.8s;
+}
+.cl-call {
+  stroke: var(--fg-sub);
+  stroke-width: 3;
+  stroke-dasharray: 2 10;
+  opacity: 0;
+}
+.cl-call.is-on {
+  opacity: 1;
+}
+.cl-call-label {
+  position: absolute;
+  left: 616px;
+  top: 206px;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--fg-sub);
+  opacity: 0;
+  transition: opacity 0.8s;
+}
+.cl-call-label.is-on {
+  opacity: 1;
+}
+.cl-pipe {
+  stroke: var(--accent);
+  stroke-width: 5;
+  stroke-dasharray: 10 10;
+  animation: cl-flow 1.2s linear infinite;
+}
+@keyframes cl-flow {
+  to {
+    stroke-dashoffset: -40;
+  }
+}
+body[data-mode='shot'] .cl-pipe {
+  animation: none;
+}
+.cl-links {
+  transition: opacity 0.8s;
+}
+.cl-links-none {
+  opacity: 0;
+}
+.cl-links-cut .cl-pipe {
+  stroke: #5a5248;
+  stroke-dasharray: 3 12;
+  animation: none;
+}
+.cl-cuts path {
+  stroke: var(--accent);
+  stroke-width: 4;
+  opacity: 0;
+}
+.cl-links-cut .cl-cuts path {
+  opacity: 1;
+  transition-delay: 0.6s;
+}
+.cl-link-label {
+  position: absolute;
+  top: 212px;
+  font-size: 20px;
+  font-weight: 800;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: #13110e;
+  color: var(--accent-strong);
+  border: 2px solid var(--accent);
+  transform: translateX(-50%);
+  transition: opacity 0.8s, color 0.8s, border-color 0.8s;
+}
+.cl-ll-people {
+  left: 512px;
+}
+.cl-ll-cert {
+  left: 600px;
+  top: 248px;
+}
+.cl-ll-money {
+  left: 694px;
+}
+.cl-link-label.cl-links-none {
+  opacity: 0;
+}
+.cl-link-label.cl-links-cut {
+  color: #6f675c;
+  border-color: #3a342b;
+}
+
+.cl-company {
+  position: absolute;
+  left: 465px;
+  top: 100px;
+  width: 270px;
+  height: 72px;
+  box-sizing: border-box;
+  border-radius: 14px;
+  background: #f5f1e6;
+  color: #13110e;
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  font-weight: 800;
+  transition: opacity 0.8s, background-color 0.8s;
+}
+.cl-company-none {
+  opacity: 0;
+}
+.cl-company-ghost {
+  opacity: 0.35;
+  background: #6f675c;
+}
+.cl-co-name {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+.cl-co-name.is-on {
+  opacity: 1;
+}
+
+.cl-circle {
+  position: absolute;
+  left: 460px;
+  top: 280px;
+  width: 280px;
+  height: 280px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 3px solid var(--accent);
+  background: radial-gradient(closest-side, rgb(244 125 58 / 0.28), rgb(244 125 58 / 0.04) 80%, transparent);
+  transition: opacity 0.8s, border-color 1s, background 1s, box-shadow 1s;
+}
+.cl-circle-none {
+  opacity: 0;
+}
+.cl-circle-lit {
+  box-shadow: 0 0 80px 10px rgb(244 125 58 / 0.35);
+  background: radial-gradient(closest-side, rgb(248 160 92 / 0.5), rgb(244 125 58 / 0.1) 80%, transparent);
+}
+.cl-circle-ash {
+  border-color: #4a433a;
+  background: radial-gradient(closest-side, rgb(90 82 72 / 0.25), transparent);
+}
+.cl-lae {
+  position: absolute;
+  left: 500px;
+  top: 368px;
+  width: 200px;
+  text-align: center;
+  font-family: 'Inter', var(--font);
+  font-size: 22px;
+  font-weight: 800;
+  transition: opacity 0.8s, color 0.8s;
+}
+.cl-lae svg {
+  display: block;
+  margin: 0 auto 6px;
+}
+.cl-lae circle {
+  fill: #13110e;
+  stroke: var(--accent);
+  stroke-width: 4;
+  transition: stroke 0.8s;
+}
+.cl-lae svg path {
+  fill: var(--accent);
+  transition: fill 0.8s;
+}
+.cl-lae-none {
+  opacity: 0;
+}
+.cl-lae-ash {
+  color: #6f675c;
+}
+.cl-lae-ash circle {
+  stroke: #4a433a;
+}
+.cl-lae-ash svg path {
+  fill: #4a433a;
+}
+.cl-lape {
+  position: absolute;
+  left: 600px;
+  top: 482px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  padding: 4px 14px 4px 4px;
+  border-radius: 999px;
+  background: #13110e;
+  border: 2px solid var(--accent);
+  font-family: 'Inter', var(--font);
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--accent-strong);
+  transition: opacity 0.8s, transform 0.9s cubic-bezier(0.25, 0.8, 0.35, 1), box-shadow 0.9s, color 0.8s, border-color 0.8s;
+}
+.cl-lape-me {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #13110e;
+  font-size: 14px;
+}
+.cl-lape-none {
+  opacity: 0;
+}
+.cl-lape-focus {
+  transform: translateX(-50%) scale(1.3);
+  box-shadow: 0 0 40px 6px rgb(244 125 58 / 0.45);
+}
+.cl-lape-ash {
+  color: #6f675c;
+  border-color: #4a433a;
+}
+.cl-lape-ash .cl-lape-me {
+  background: #4a433a;
+}
+.cl-cname {
+  position: absolute;
+  left: 380px;
+  width: 440px;
+  top: 580px;
+  text-align: center;
+  font-family: 'Inter', var(--font);
+  font-size: 26px;
+  font-weight: 800;
+  transition: opacity 0.8s, color 0.8s;
+}
+.cl-cname-none {
+  opacity: 0;
+}
+.cl-cname-struck {
+  color: var(--fg-sub);
+  text-decoration: line-through;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 4px;
+}
+.cl-events path {
+  stroke: var(--accent);
+  stroke-width: 4;
+}
+.cl-events .cl-head {
+  fill: var(--accent);
+  stroke-linejoin: round;
+}
+.cl-events {
+  transition: opacity 0.8s;
+}
+.cl-events-none {
+  opacity: 0;
+}
+.cl-events-ash path {
+  stroke: #4a433a;
+}
+.cl-events-ash .cl-head {
+  fill: #4a433a;
+}
+.cl-events-label {
+  position: absolute;
+  left: 797px;
+  top: 380px;
+  transform: translateX(-50%);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--accent-strong);
+  transition: opacity 0.8s, color 0.8s;
+}
+.cl-events-label.cl-events-none {
+  opacity: 0;
+}
+.cl-events-label.cl-events-ash {
+  color: #6f675c;
+}
+
+/* ---- 文字の階調 ---- */
+.cl-label {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.cl-sub {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--fg-sub);
+}
+.cl-hot {
+  color: var(--accent);
+}
+
+/* ---- 表紙 ---- */
+/* 表紙の集合写真。右半分は顔が見え、題の載る左は暗く沈める */
+.cl-cover-photo {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.cl-cover-photo img {
+  position: absolute;
+  left: 200px;
+  top: 0;
+  width: 1280px;
+  height: 720px;
+  object-fit: cover;
+  filter: saturate(0.85) brightness(0.8);
+}
+.cl-cover-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #13110e 0%, #13110e 30%, rgb(19 17 14 / 0.88) 50%, rgb(19 17 14 / 0.5) 64%, rgb(19 17 14 / 0) 82%),
+    linear-gradient(0deg, rgb(19 17 14 / 0.6) 0%, rgb(19 17 14 / 0) 30%);
+}
+.cl-cover-event {
+  position: absolute;
+  left: 96px;
+  top: 64px;
+  display: flex;
+  gap: 16px;
+  align-items: baseline;
+}
+.cl-cover-event b {
+  font-size: 18px;
+  color: var(--fg-sub);
+}
+.cl-cover-title {
+  position: absolute;
+  left: 96px;
+  top: 172px;
+}
+.cl-cover-title .cl-kicker {
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: 0.02em;
+  margin-bottom: 18px;
+}
+.cl-cover-title h1 {
+  margin: 0;
+  font-size: 66px;
+  font-weight: 800;
+  line-height: 1.22;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.cl-cover-who {
+  position: absolute;
+  left: 96px;
+  bottom: 72px;
+}
+.cl-cover-who .cl-catch {
+  font-size: 18px;
+  color: var(--accent-strong);
+  letter-spacing: 0.06em;
+}
+.cl-cover-who .cl-name {
+  font-size: 32px;
+  font-weight: 800;
+  margin-top: 6px;
+}
+.cl-cover-who .cl-name small {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--fg-sub);
+  margin-left: 16px;
+}
+
+/* ---- meta ---- */
+.cl-meta-caption {
+  position: absolute;
+  left: 64px;
+  width: 380px;
+  top: 220px;
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.cl-medium {
+  position: absolute;
+  left: 480px;
+  top: 64px;
+  width: 740px;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.6);
+  transform: rotate(1deg);
+}
+.cl-medium img {
+  display: block;
+  width: 740px;
+}
+.cl-medium-mark {
+  position: absolute;
+  left: 336px;
+  top: 178px;
+  width: 272px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+.cl-discord {
+  position: absolute;
+  left: 160px;
+  top: 72px;
+  width: 960px;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.5);
+  border: 1px solid var(--line);
+}
+.cl-discord img {
+  display: block;
+  width: 960px;
+}
+.cl-discord .cl-mark {
+  position: absolute;
+  left: 77px;
+  top: 93px;
+  width: 386px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.cl-quote {
+  position: absolute;
+  left: 160px;
+  right: 96px;
+  top: 330px;
+  font-size: 80px;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.cl-quote::before {
+  content: '';
+  position: absolute;
+  left: -40px;
+  top: 14px;
+  bottom: 14px;
+  width: 6px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+/* ---- 左の列 (support・decided・work) ---- */
+.cl-col {
+  position: absolute;
+  left: 64px;
+  top: 150px;
+  width: 380px;
+}
+.cl-col > div {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 380px;
+}
+.cl-col-big {
+  white-space: nowrap;
+  font-size: 60px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.cl-col-role {
+  margin-top: 8px;
+  font-family: 'Inter', var(--font);
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.cl-col-num {
+  font-size: 68px;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.cl-col-small {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--fg-sub);
+}
+.cl-gap {
+  margin-top: 36px;
+}
+.cl-col-text {
+  margin-top: 16px;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.cl-col-text b {
+  color: var(--accent-strong);
+}
+.cl-col-mid {
+  margin-top: 8px;
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+.cl-dim {
+  color: var(--fg-sub);
+  font-size: 22px;
+}
+.cl-key {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  margin-bottom: 40px;
+}
+.cl-key .cl-col-text {
+  margin-top: 0;
+}
+.cl-key-mark {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin-top: 4px;
+}
+.cl-key-star {
+  border-radius: 50%;
+  border: 4px solid var(--accent);
+  box-sizing: border-box;
+  background: radial-gradient(circle, var(--accent) 30%, transparent 32%);
+}
+.cl-key-pipe {
+  background: repeating-linear-gradient(180deg, var(--accent) 0 8px, transparent 8px 14px);
+  width: 6px;
+  margin: 2px 17px 0;
+  height: 70px;
+}
+.cl-col-end {
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.cl-end-word {
+  font-size: 84px;
+}
+
+/* ---- decided ---- */
+.cl-fold {
+  font-size: 60px;
+  font-weight: 800;
+  line-height: 1.3;
+  margin-top: 80px;
+}
+.cl-fold-small {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--accent);
+}
+.cl-but {
+  margin-top: 28px;
+}
+.cl-but .cl-col-text {
+  margin-top: 0;
+  font-size: 26px;
+}
+.cl-mottai {
+  white-space: nowrap;
+  font-size: 60px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+/* ---- news ---- */
+.cl-notice {
+  position: absolute;
+  width: 680px;
+  border-radius: 10px;
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.6);
+  transition: transform 1s cubic-bezier(0.25, 0.8, 0.35, 1), opacity 0.8s, filter 0.8s;
+}
+.cl-notice img {
+  display: block;
+  width: 680px;
+  border-radius: 10px;
+}
+.cl-notice-date {
+  position: absolute;
+  right: -20px;
+  top: -22px;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #13110e;
+  font-family: 'Inter', var(--font);
+  font-size: 28px;
+  font-weight: 800;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+}
+.cl-notice-0 {
+  left: 100px;
+  top: 56px;
+}
+.cl-notice-1 {
+  left: 500px;
+  top: 150px;
+}
+.cl-notice-0.is-front {
+  transform: rotate(-1.5deg);
+}
+.cl-notice-0.is-back {
+  transform: translate(-30px, -20px) rotate(-3deg) scale(0.94);
+  filter: brightness(0.55);
+}
+.cl-notice-1.is-wait {
+  opacity: 0;
+  transform: translate(60px, 80px) rotate(4deg);
+}
+.cl-notice-1.is-front {
+  transform: rotate(1.5deg);
+}
+
+/* ---- work ---- */
+/* 上: 名前の付け替え */
+.wk-name {
+  position: absolute;
+  left: 64px;
+  top: 64px;
+  width: 1152px;
+}
+.wk-name-row {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  font-family: 'Inter', var(--font);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.wk-old {
+  font-size: 32px;
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 3px;
+}
+.wk-new {
+  font-size: 50px;
+}
+.wk-new b {
+  color: var(--accent);
+}
+.wk-name-row svg path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.wk-name-row svg .wk-head {
+  fill: var(--accent);
+  stroke: none;
+}
+.wk-name-note {
+  margin-top: 8px;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--fg-sub);
+}
+
+/* 下: 変わらないこと 3 つ。寄るときは細い帯に縮む */
+.wk-keep-head {
+  position: absolute;
+  left: 64px;
+  top: 262px;
+  transition: opacity 0.5s;
+}
+.wk-keep-head.is-hidden {
+  opacity: 0;
+}
+.wk-keep {
+  position: absolute;
+  top: 300px;
+  width: 360px;
+  height: 240px;
+  box-sizing: border-box;
+  padding: 28px 28px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  overflow: hidden;
+  transition: top 0.8s cubic-bezier(0.25, 0.8, 0.35, 1), height 0.8s cubic-bezier(0.25, 0.8, 0.35, 1), opacity 0.6s,
+    border-color 0.6s;
+}
+.wk-keep-name {
+  font-size: 30px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.wk-keep-role {
+  margin-top: 12px;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--fg-sub);
+  transition: opacity 0.4s;
+}
+.wk-keep-status {
+  position: absolute;
+  left: 28px;
+  bottom: 28px;
+  font-size: 22px;
+  font-weight: 800;
+  color: #13110e;
+  background: var(--accent);
+  border-radius: 999px;
+  padding: 6px 18px;
+  transition: opacity 0.4s;
+}
+.wk-keep.is-compact {
+  top: 262px;
+  height: 76px;
+  padding: 18px 26px;
+}
+.wk-keep.is-compact .wk-keep-name {
+  font-size: 26px;
+}
+.wk-keep.is-compact .wk-keep-role,
+.wk-keep.is-compact .wk-keep-status {
+  opacity: 0;
+}
+.wk-keep.is-dim {
+  opacity: 0.3;
+}
+.wk-keep.is-focus {
+  border-color: var(--accent);
+}
+
+/* 寄った項目の、やったこと → 気にしたこと → 落としどころ */
+.wk-detail {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.6s;
+  pointer-events: none;
+}
+.wk-detail.is-on {
+  opacity: 1;
+  transition-delay: 0.3s;
+}
+.wk-box {
+  position: absolute;
+  top: 370px;
+  width: 360px;
+  height: 260px;
+  box-sizing: border-box;
+  padding: 26px 28px;
+  border-radius: 18px;
+  border: 2px solid var(--line);
+}
+.wk-box.is-goal {
+  border-color: var(--accent);
+  background: rgb(244 125 58 / 0.1);
+}
+.wk-box-head {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--accent);
+  letter-spacing: 0.06em;
+}
+.wk-box-body {
+  margin-top: 12px;
+  font-size: 29px;
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: pre-line;
+}
+.wk-box-sub {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  bottom: 24px;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--fg-sub);
+  white-space: pre-line;
+}
+.wk-arrows path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---- restart ---- */
+/* note の記事のスクリーンショット (3006×1691) から、見出し画像と題の帯だけを横長に切り出す */
+.cl-note-shot {
+  position: absolute;
+  left: 64px;
+  top: 146px;
+  width: 820px;
+  height: 428px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.6);
+  transform: rotate(-1deg);
+}
+.cl-note-shot img {
+  position: absolute;
+  left: -575px;
+  top: -151px;
+  width: 1989px;
+}
+.cl-note-date {
+  position: absolute;
+  left: 780px;
+  top: 118px;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #13110e;
+  font-family: 'Inter', var(--font);
+  font-size: 28px;
+  font-weight: 800;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+}
+.cl-thanks {
+  position: absolute;
+  left: 96px;
+  right: 96px;
+  top: 150px;
+}
+.cl-thanks .cl-lead {
+  font-size: 38px;
+  font-weight: 700;
+  line-height: 1.6;
+  color: var(--fg-sub);
+}
+.cl-thanks .cl-big {
+  margin-top: 12px;
+  font-size: 96px;
+  font-weight: 800;
+  color: var(--accent);
+  letter-spacing: 0.02em;
+}
+.cl-thanks .cl-label {
+  margin-top: 48px;
+}
+.cl-next {
+  position: absolute;
+  left: 96px;
+  top: 128px;
+  width: 700px;
+}
+.cl-next h2 {
+  margin: 0;
+  font-family: 'Inter', var(--font);
+  font-size: 92px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+}
+.cl-next .cl-ls {
+  margin-top: 28px;
+  display: flex;
+  gap: 28px;
+  font-family: 'Inter', var(--font);
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--fg-sub);
+}
+.cl-next .cl-ls b {
+  color: var(--accent);
+}
+.cl-last {
+  position: absolute;
+  left: 96px;
+  bottom: 88px;
+  padding-left: 24px;
+  border-left: 6px solid var(--accent);
+}
+.cl-last .cl-when {
+  font-size: 34px;
+  font-weight: 800;
+}
+.cl-last .cl-link {
+  margin-top: 6px;
+  font-family: 'Inter', var(--font);
+  font-size: 20px;
+  color: var(--accent-strong);
+}

@@ -41,7 +41,7 @@ const { readWork, readChat, readProposals, appendRun, workFile, updateWork, writ
 const { TABLE, STATES, EVENTS, refusal, stateOf } = await import('../shared/flow.ts')
 const { readDesign, addPrevent, editPrevent } = await import('../server/store/design.ts')
 const { saveSeries } = await import('../server/store/series.ts')
-const { ngWords, unknownNumbers } = await import('../server/flow/review.ts')
+const { ngWords, unknownNumbers, sourcesOf } = await import('../server/flow/review.ts')
 const { createWork, appendMaterial, readReview, writeReview } = await import('../server/store/works.ts')
 const { PRIVATE } = await import('../server/infra/config.ts')
 
@@ -362,6 +362,15 @@ test('原案の入れたい話は、プロットを立てる段に見出しで�
   w.decided.genan = { view: 'x', stories: [], wants: ['IT 業界への当たりが変わったヘビーな 1 年'] }
   assert.ok(systemPrompt(w, 'plot', true).includes('## 話者が入れたいと言った話'))
   assert.ok(!systemPrompt(w, 'draft', true).includes('IT 業界への当たり'))
+})
+
+test('プロットが拾った過去の記事の本文は、照らし合わせの出どころに入る', () => {
+  const dir = join(root, 'archive', '2026-07-19-picked-test')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'index.md'), '---\ntitle: 拾われる記事\nnote_url: https://note.com/someone/n/npick1\n---\n\n大学卒業後に一から作った\n')
+  const w = createWork('note')
+  w.decided.plot = { reader: { who: 'x' }, question: 'q', opening: 'o', move: { before: 'b', event: 'e', after: 'a' }, ending: 'e', put: ['リンク: https://note.com/someone/n/npick1'] }
+  assert.ok(sourcesOf(w).includes('大学卒業後に一から作った'))
 })
 
 test('原案の ng に「」で写した言い方が本文にあれば出す', () => {

@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import { readText, yamlText } from '../infra/files.ts'
 import { draftFile, parseDraft } from '../media/notes.ts'
 import { boardFile } from '../media/talks.ts'
+import { archiveDir, listArchives } from '../store/archive.ts'
 import { designText } from '../store/design.ts'
 import { talkDirOf } from '../store/places.ts'
 import { readGenanMaterial, readMaterial, readProposals, workDir } from '../store/works.ts'
@@ -76,7 +77,18 @@ function webText(work: Work, limit: number): string {
   if (!existsSync(dir)) return ''
   const pages = readdirSync(dir).filter((f) => /-web\d+\.md$/.test(f)).sort()
   const each = Math.floor(limit / Math.max(1, pages.length))
-  return pages.map((f) => `## 貼った URL のページ (${f})\n${(readText(join(dir, f)) ?? '').slice(0, each)}`).join('\n\n')
+  return [...pages.map((f) => `## 貼った URL のページ (${f})\n${(readText(join(dir, f)) ?? '').slice(0, each)}`), ...pickedArticles(work, limit)].join('\n\n')
+}
+
+/** プロットが過去の記事から拾った話の出どころ。put と path にある note の URL を、アーカイブの本文にして渡す。
+ * 渡さないと、拾った事実を照らす相手が無く、言い換えで時期や由来がずれても見つからなかった (2026-12 に「学生時代から作っていた将棋 AI」が通った) */
+function pickedArticles(work: Work, limit: number): string[] {
+  const plot = work.decided.plot
+  if (!plot) return []
+  const urls = new Set(yamlText({ put: plot.put, path: plot.path }).match(/https:\/\/note\.com\/[^\s'"）)]+/g) ?? [])
+  const picked = listArchives().filter((a) => a.url && urls.has(a.url))
+  const each = Math.floor(limit / Math.max(1, picked.length))
+  return picked.map((a) => `## プロットが拾った過去の記事 (${a.publishedAt} ${a.title} ${a.url})\n${(readText(join(archiveDir(a.dir), 'index.md')) ?? '').slice(0, each)}`)
 }
 
 const RETURN = `答えは次の JSON だけにしてください。前後に説明やコードブロックを付けないでください。挙げるものが無ければ findings を空にします。無理に挙げないでください。

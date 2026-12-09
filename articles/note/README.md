@@ -4,10 +4,11 @@
 読む用の Markdown (`index.md`) の 2 層でアーカイブしています。取り込みと検査は
 `tools/notes` の `hokuchi-note` が行います。
 
-全 62 本。
+全 63 本。
 
 | 公開日 | タイトル | 原文 |
 |---|---|---|
+| 2026-12-09 | [肉を焼かない徒歩キャンパーは、焚き火で何をつまむか](2026-12-09-lawson-horumon-nabe/) | [note](https://note.com/kyamamoto9120/n/nb15c8455a12c) |
 | 2026-12-07 | [AIがいる前提なら、発表の準備で何をするべきか](2026-12-07-building-my-presentation-tool/) | [note](https://note.com/kyamamoto9120/n/nc32bd40b2a0e) |
 | 2026-12-06 | [メイド・イン・Japan with AI](2026-12-06-2026-12-05-uy5e/) | [note](https://note.com/kyamamoto9120/n/n889830701546) |
 | 2026-12-05 | [薪を割る。](2026-12-05-2026-12-04-n0ji/) | [note](https://note.com/kyamamoto9120/n/n6c839a4749d1) |

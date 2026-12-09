@@ -43,7 +43,7 @@ export function TalkBoard({ ctx }: { ctx: WorkCtx }) {
             <Presentation aria-hidden />
             発表者ビュー
           </LinkButton>
-          {(step === 'slides' || step === 'present') && !w.shipped && talk.scenes.length > 0 && (
+          {(step === 'slides' || step === 'present') && (!w.shipped || w.reworking) && talk.scenes.length > 0 && (
             <Button
               variant="ghost"
               disabled={ctx.locked}

@@ -425,6 +425,13 @@ export class Studio {
     this.notify(genanId)
   }
 
+  /** 文の URL のうち、まだ取っていないもの (files/ に残した本文の URL の行と比べる) */
+  private unfetched(work: Work, text: string): string[] {
+    const dir = filesDir(work.id)
+    const have = existsSync(dir) ? readdirSync(dir).filter((f) => WEB_TEXT.test(f)).map((f) => readText(join(dir, f))?.match(/^- URL: (.+)$/m)?.[1]?.trim()) : []
+    return urlsIn(text).filter((u) => !have.includes(u))
+  }
+
   /** 取ったページを files/ に Markdown で残す。話者が貼ったものと同じく、作品の材料になる */
   private savePages(work: Work, fetched: Fetched[]): string[] {
     const ok = fetched.filter((f): f is Extract<Fetched, { text: string }> => 'text' in f)
@@ -860,6 +867,19 @@ export class Studio {
     const { work: next } = readWork(id)
     if (next.kind === 'talk' && to === 'storyboard') prepareTalkDir(next)
     appendChat(id, { role: 'system', text: to ? `「${STEP_LABEL[to]}」に進みました` : '原案を決めました。記事や発表にできます', tone: 'step' })
+    // 絵コンテに入るときは、プロットの置くもの (put) とイベントの URL を先に開いて画面を撮る。話者に同じ URL を貼り直させないため
+    const urls = next.kind === 'talk' && to === 'storyboard' && hasBrowser() ? this.unfetched(next, [...(next.decided.plot?.put ?? []), next.decided.event?.url ?? ''].join('\n')) : []
+    if (prompt && to && urls.length) {
+      appendChat(id, { role: 'system', text: `プロットにある URL を開いています: ${urls.join('、')}`, tone: 'info' })
+      this.notify(id)
+      return Promise.all(urls.slice(0, MAX_PAGES).map(fetchPage)).then((fetched) => {
+        let pages: string[] = []
+        this.write(id, () => (pages = this.savePages(readWork(id).work, fetched)))
+        const unread = fetched.flatMap((f) => ('error' in f ? [`${f.url} (${f.error})`] : []))
+        const extra = [pages.length ? `プロットにある URL は、studio が開いて本文と画面を残した: ${pages.map((f) => join(workDir(id), f)).join('、')}` : '', unread.length ? `開けなかった URL: ${unread.join('、')}` : ''].filter(Boolean).join('\n')
+        this.conductor.ask(id, { prompt: `${prompt}\n\n${extra}`, step: to, fresh: true })
+      })
+    }
     if (prompt && to) this.conductor.ask(id, { prompt, step: to, fresh: true })
     else {
       this.notify(id)

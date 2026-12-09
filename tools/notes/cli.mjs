@@ -196,7 +196,12 @@ function cmdLint(opts) {
     const md = fs.readFileSync(file, 'utf8');
     const outlineFile = path.join(path.dirname(file), 'outline.yaml');
     const extra = fs.existsSync(outlineFile) ? lintOutline(md, fs.readFileSync(outlineFile, 'utf8')) : [];
-    const findings = [...lintDraft(md), ...extra].sort((a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity]);
+    // 本文が置いた画像が、原稿の assets/ に実際にあるか。無い名前を作って置くと、公開まで気づけない
+    const missing = [...md.matchAll(/!\[[^\]]*\]\((assets\/[^)\s]+)\)/g)]
+      .map((m) => m[1])
+      .filter((a) => !fs.existsSync(path.join(path.dirname(file), a)))
+      .map((a) => ({ severity: 'error', id: 'missing-asset', message: `本文が置いた画像 ${a} が無い。まだ無い写真は <!-- 写真: … --> の印にする`, at: a }));
+    const findings = [...lintDraft(md), ...extra, ...missing].sort((a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity]);
     for (const f of findings) total[f.severity]++;
     if (findings.length === 0) {
       if (files.length === 1) out(`lint ${path.basename(file)}: 指摘なし`);

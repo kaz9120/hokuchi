@@ -116,6 +116,10 @@ function lookedPhase(talk: string): Phase {
  * スライドを作る段と直す段では、他のトークと実験の置き場を読ませない。読むとその見た目に寄る (2026-11 の比べ: 前の版を読んだ回は前の版とほぼ同じに、将棋の発表を読んだ回は将棋の世界になった)
  */
 export function readDenyOf(work: Work, step: Step | 'shipped'): string[] {
+  return [...places.hidden, ...stepDeny(work, step)]
+}
+
+function stepDeny(work: Work, step: Step | 'shipped'): string[] {
   if (work.kind === 'note' && step === 'draft') {
     const deny = [workFile(work.id), materialFile(work.id), genanMaterialFile(work.id), chatFile(work.id), runsFile(work.id), reviewFile(work.id), join(workDir(work.id), 'reviews.jsonl'), join(workDir(work.id), 'plots.yaml'), join(workDir(work.id), 'history') + '/', join(workDir(work.id), 'queue.json'), places.neta + '/']
     if (existsSync(places.works)) for (const e of readdirSync(places.works, { withFileTypes: true })) if (e.isDirectory() && e.name !== work.id) deny.push(join(places.works, e.name) + '/')

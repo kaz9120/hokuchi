@@ -42,6 +42,8 @@ export const places = {
   /** 言葉の定義と防ぎたいこと。git の記録の対象なので、記録するリポジトリの側に置く */
   design: process.env.HOKUCHI_DESIGN ?? join(repoRoot, 'design'),
   series: join(PRIVATE, 'series.yaml'),
+  /** どの段でも Claude に読ませない場所 (: 区切り)。公開済みの記事を作り直して確かめるときに、公開した版を読ませないために使う */
+  hidden: (process.env.HOKUCHI_HIDE ?? '').split(':').filter(Boolean),
 }
 
 /** 画面と Claude への文に出す場所。リポジトリの中は相対パス、外は絶対パス */

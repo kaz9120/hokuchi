@@ -29,7 +29,7 @@ function phaseOf(work: Work, step: Step | 'shipped'): Phase {
       return {
         dir: 'shaping-ideas',
         file: 'plot',
-        todo: `下の原案から、この${make}のプロットを 3 つまで proposals.yaml の plots に書く。5 つの条件を満たすものだけにし、1 つも無ければ plots を空にして、足りない話を asks に書く${work.kind === 'talk' ? '。場・日付・持ち時間を event に、公開か社内かを scope に、フォルダの名前 (YYYY_MM_DD_タグ_演題) を talkDir に書く。イベントのページがあれば読む' : ''}`,
+        todo: `下の原案から、この${make}のプロットを proposals.yaml の plots に書く。1 つも立たなければ plots を空にして、足りない話を asks に書く${work.kind === 'talk' ? '。場・日付・持ち時間を event に、公開か社内かを scope に、フォルダの名前 (YYYY_MM_DD_タグ_演題) を talkDir に書く' : ''}`,
       }
     case 'draft':
       if (work.revising) return { dir: 'writing-note', file: 'add', todo: `公開済みの記事 (${note}/index.md) に追記する。公開した本文は書き換えない` }
@@ -44,14 +44,14 @@ function phaseOf(work: Work, step: Step | 'shipped'): Phase {
       return {
         dir: 'crafting-presentation',
         file: 'storyboard',
-        todo: `${talk ?? '(トークのフォルダ)'}/storyboard.md に絵コンテを書く。10 分未満の発表はプロットの flow のとおりに持ち時間の 1.3 倍まで、10 分以上は完全版を書き、話者の直しを受けてから持ち時間に合わせて削る。要る実物の一覧を最初の返事で頼む。状態の行には画面に出す言葉と実物だけを書き、配置・図の形・動きは書かない。縮小画像のために talk.tsx と scenes/ を置くときは、状態の行の言葉を無地に並べるだけの下書きにし、見た目を作らない`,
+        todo: `${talk ?? '(トークのフォルダ)'}/storyboard.md に絵コンテを書く。縮小画像のために talk.tsx と scenes/ を置くときは、状態の行の言葉を無地に並べるだけの下書きにし、見た目を作らない`,
       }
     case 'slides':
       if (talk && hasLook(talk)) return lookedPhase(talk)
       return {
         dir: 'crafting-presentation',
         file: 'slides',
-        todo: `承認した絵コンテから画面を作る。構成と言葉は変えない。テーマが mosh なら MOSH のテンプレート (テーマの背景・色・書体・ロゴの枠) に厳密に従う。シーンが 10 以下なら全部作ってから見せ、10 を超えるときは先に 3 か所 (steps/slides.md の 3) を作って見せる。bun run check ${talk ?? '<発表のフォルダ>'} --motion で撮った静止画を自分の目で見て、かっこよくなるまで直す。他のトークのシーンと、このトークの scenes/ にある下書きは、見た目の参考にしない。返事に進み具合と、確かめていないことを書く`,
+        todo: `承認した絵コンテから画面を作り、bun run check ${talk ?? '<発表のフォルダ>'} --motion で撮って自分の目で見て直す。返事に進み具合と、確かめていないことを書く`,
       }
     case 'present': {
       // 出す前の段。入って最初の 1 回 (「このスライドで出す」) だけノートを読み直す。そのあとの発言と、出したあとの手直しは直しの段として扱う

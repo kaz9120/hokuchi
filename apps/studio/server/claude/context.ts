@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import YAML from 'yaml'
 import type { Change, Step, Work } from '../../shared/types.ts'
-import { KIND_LABEL, STEP_LABEL } from '../../shared/types.ts'
+import { KIND_LABEL, STEP_LABEL, ngOf } from '../../shared/types.ts'
 import { PRIVATE, places, repoRoot, shownDir } from '../infra/config.ts'
 import { designText } from '../store/design.ts'
 import { readRuns } from '../store/works.ts'
@@ -24,7 +24,7 @@ function phaseOf(work: Work, step: Step | 'shipped'): Phase {
   const make = work.kind === 'talk' ? '発表' : '記事'
   switch (step) {
     case 'genan':
-      return { dir: 'shaping-ideas', file: 'genan', todo: '話した記録を原案にまとめ、proposals.yaml の genan に書く。まだ無い話があれば asks に 3 つまで書く。原案がもうあれば、話が増えた所と直された所だけを変える' }
+      return { dir: 'shaping-ideas', file: 'genan', todo: '話した記録を原案にまとめ、proposals.yaml の genan に書く。深掘りの問いがあれば asks に 3 つまで書く (steps/genan.md の 4)。原案がもうあれば、話が増えた所と直された所だけを変える' }
     case 'plot':
       return {
         dir: 'shaping-ideas',
@@ -67,7 +67,7 @@ function phaseOf(work: Work, step: Step | 'shipped'): Phase {
       const back = work.from ? '公開した本編にあって原案に無い話を proposals.yaml の back に、話者の直しから見つけた新しい「防ぎたいこと」を prevent に 1 つまで書く。無ければ書かない' : '返事だけを書く。原案の無い作品なので、back は書かない'
       if (work.kind === 'note') return { dir: 'writing-note', file: 'retro', todo: `公開版 (articles/note/ のこの記事) と原稿 (${shownDir(join(workDir(work.id), 'made'))}) の差を読む。${back}` }
       // ノートの読み直しは出す前に済んでいる。出したあとに話されたことは、原案に戻す話として拾う
-      return { dir: 'crafting-presentation', file: 'after', todo: back }
+      return { dir: 'crafting-presentation', file: 'after', todo: `steps/after.md の 2 だけを行う。ノートと画面は直さない (直すときは話者が「スライドを手直しする」を押す)。${back}` }
     }
   }
 }
@@ -158,7 +158,8 @@ export function writableOf(work: Work, step: Step | 'shipped', extra: string[] =
     if (step === 'publish') allow.push(join(PRIVATE, 'eyecatch') + '/')
   }
   const talk = talkDirOf(work)
-  if (work.kind === 'talk' && talk) allow.push(talk + '/')
+  // 出したあとは発表のフォルダを書かない。直すときは話者が「スライドを手直しする」で戻す
+  if (work.kind === 'talk' && talk && step !== 'shipped') allow.push(talk + '/')
   return { allow, deny }
 }
 
@@ -178,7 +179,7 @@ function inputs(work: Work, step: Step | 'shipped', fresh: boolean): string {
   const d = work.decided
   const plot = d.plot ? `## 決まったプロット (話者が選んだ。変えない)\n${yaml(d.plot)}` : ''
   // 原案の外に出さない範囲は、原案を読ませない記事の書き手にも渡す
-  const ng = d.genan?.ng?.length ? `## 外に出さない範囲 (原案の ng。本文・画面・ノートに書かない)\n${d.genan.ng.map((x) => `- ${x}`).join('\n')}` : ''
+  const ng = ngOf(d.genan).length ? `## 外に出さない範囲 (原案の ng。本文・画面・ノートに書かない)\n${ngOf(d.genan).map((x) => `- ${x}`).join('\n')}` : ''
   if (work.kind === 'note' && step === 'draft' && !work.revising) return [plot, ng, own(materialOfStep(work.id, 'draft'))].filter(Boolean).join('\n\n')
   const parts = [d.genan ? `## 原案${work.kind === 'genan' ? ' (前に決めたもの)' : ' (始めたときの写し。変えない)'}\n${yaml(d.genan)}` : '', plot, d.trailer ? `## 決まった予告編\n${yaml(d.trailer)}` : '', d.core ? `## 伝えたいこと\n${d.core}` : '']
   const told = readGenanMaterial(work.id)
@@ -261,7 +262,7 @@ ${fresh ? replies || '(まだ無い)' : '(この会話の中にある)'}
 `
 }
 
-const PLOT_FIX = `plotFix:                     # 問い・終わり・流れが変わるときだけ。決まったプロットを直した全体を書く (欄を省くと元のまま)。話者が押すと差し替わる
+const PLOT_FIX = `plotFix:                     # 問い・終わり・流れが変わるときだけ。変える欄だけ書く (省いた欄は元のまま)。話者が押すと差し替わる
   question: …
 `
 
@@ -288,7 +289,7 @@ asks: [話者に聞く問い。3 つまで。軽い題材・短く済ませた�
     path: [通り道。3 つまで]
     weight: 型・長さ・温度を話者の言葉で 1 行 (例: 写真 4 枚のゆるい体験メモ。1000 字まで。大げさな学びにしない)
     put: [置く背景・リンク・画像 (assets/ の名前と、写っているもの)。要る画像は「要る: 〜の画面」]
-    flow: [発表だけ。持ち時間での流れ。5 行まで。1 行に出来事 1 つと秒数]
+    flow: [発表は持ち時間での流れを 5 行まで (1 行に出来事 1 つと秒数)。長い記事は厚く書く所と配分を 3 行まで。短い記事は書かない]
     need: [発表だけ。画面に要る実物と、手元にあるか・公開してよいか]
     out: [入れない話]
     from: 問いの元になった支える話

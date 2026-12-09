@@ -2,7 +2,7 @@
 // 点数と順位は返させない。「もっと良く」とは頼まず、何を渡し、何に外れていたら挙げるかを決めて頼む (定義は design/)
 import type { Reviewer } from '../../shared/flow.ts'
 import type { Plot, Proposals, Review, ReviewFinding, Step, Trailer, Work } from '../../shared/types.ts'
-import { FORM_LABEL } from '../../shared/types.ts'
+import { FORM_LABEL, ngOf } from '../../shared/types.ts'
 import { askClaude, askGemini, type Asking } from '../infra/ask.ts'
 import { FABLE, GEMINI_THINK, GEMINI_WORDS, MODEL } from '../infra/config.ts'
 import { invalid } from '../infra/errors.ts'
@@ -13,7 +13,7 @@ import { draftFile, parseDraft } from '../media/notes.ts'
 import { boardFile } from '../media/talks.ts'
 import { designText } from '../store/design.ts'
 import { talkDirOf } from '../store/places.ts'
-import { readGenanMaterial, readMaterial, readProposals } from '../store/works.ts'
+import { readGenanMaterial, readMaterial, readProposals, workDir } from '../store/works.ts'
 
 /** ステップごとに頼めるレビュー役。スライドの見た目は話者の目で見る。スライドと出す前の段は、画面の言葉と話すこと (絵コンテ) を見てもらう */
 export const REVIEWERS_OF: Partial<Record<Step, Reviewer[]>> = {
@@ -49,8 +49,9 @@ export function targetOf(work: Work, p: Proposals = readProposals(work.id).propo
       const dir = talkDirOf(work)
       const board = (dir && readText(boardFile(dir))) || ''
       const scenesDir = dir && join(dir, 'scenes')
-      const scenes = scenesDir && existsSync(scenesDir) ? readdirSync(scenesDir).filter((f) => f.endsWith('.tsx') && !f.startsWith('_')).map((f) => `## scenes/${f}\n${readText(join(scenesDir, f)) ?? ''}`).join('\n\n') : ''
-      return board ? `${board}${scenes ? `\n\n# 画面のコード (画面に出る言葉・図・ラベルを見る)\n${scenes}` : ''}` : ''
+      const files = [join(dir!, 'talk.tsx'), ...(scenesDir && existsSync(scenesDir) ? readdirSync(scenesDir).filter((f) => f.endsWith('.tsx') && f !== '_draft.tsx').sort().map((f) => join(scenesDir, f)) : [])]
+      const scenes = files.filter(existsSync).map((f) => `## ${f.slice(dir!.length + 1)}\n${readText(f) ?? ''}`).join('\n\n')
+      return board ? `${board}${scenes ? `\n\n# 画面のコード\n${SCREEN_ONLY}\n\n${scenes}` : ''}` : ''
     }
     case 'trailer':
       return (p.trailers ?? []).map((x, i) => `# 案 ${i + 1} (${FORM_LABEL[x.form] ?? x.form})\n${yamlText(x)}`).join('\n')
@@ -59,8 +60,22 @@ export function targetOf(work: Work, p: Proposals = readProposals(work.id).propo
   }
 }
 
+/** 画面のコードを見せるときの約束。どのレビュー役も、画面に出るものだけを見る */
+const SCREEN_ONLY = '画面に出る文字・数字・ラベル・図だけを見てください。CSS や配置の数値、変数名、コードのコメントは挙げません。'
+
 /** 話した記録。原案から始めたものは、写した原案の記録と、この作品で話したこと */
-export const sourcesOf = (work: Work) => [readGenanMaterial(work.id), readMaterial(work.id)].filter(Boolean).join('\n\n')
+export const sourcesOf = (work: Work) => [readGenanMaterial(work.id), readMaterial(work.id), webText(work)].filter(Boolean).join('\n\n')
+
+/** 話者が貼った URL から studio が取った本文。記録には添付のパスしか無いので、照らし合わせで「記録に無い」とされないよう本文も渡す */
+function webText(work: Work): string {
+  const dir = join(workDir(work.id), 'files')
+  if (!existsSync(dir)) return ''
+  return readdirSync(dir)
+    .filter((f) => /-web\d+\.md$/.test(f))
+    .sort()
+    .map((f) => `## 貼った URL のページ (${f})\n${(readText(join(dir, f)) ?? '').slice(0, 8000)}`)
+    .join('\n\n')
+}
 
 const RETURN = `答えは次の JSON だけにしてください。前後に説明やコードブロックを付けないでください。挙げるものが無ければ findings を空にします。無理に挙げないでください。
 {"findings":[{"where":"どこか (案 1 の問い、見出し、シーンの名前など。欄の名前は日本語で)","quote":"外れている文の引用 (原文のまま、60 字まで)","rule":"外れている定義・条件・防ぎたいことの名前だけ","problem":"何が外れているかを 1〜2 文","fix":"直す案を 1 つ"}]}`
@@ -99,7 +114,7 @@ type Plan = { ask: () => Asking; read: (answer: any) => Pick<Review, 'findings' 
 
 /** 発表の段で、話者がこの作品で話したこと。確かめ済みの事実と決めたことなので、レビュー役に蒸し返させない (2026-12 に、渡さずに頼んだ Fable が決めたことを危ないと指摘した) */
 const settledText = (work: Work, step: Step) =>
-  step === 'draft' || step === 'storyboard' || step === 'slides' || step === 'present'
+  step === 'plot' || step === 'draft' || step === 'storyboard' || step === 'slides' || step === 'present'
     ? `\n# 話者がこの作品で話したこと (確かめ済みの事実と、決めたこと。ここで決めたことは指摘しない)\n${readMaterial(work.id)}`
     : ''
 
@@ -133,7 +148,7 @@ ${target}`
   }
   if (by === 'blind') return blindPlan(work, target)
   if (by === 'fable') {
-    const prompt = `次の「${what}」を、下の${step === 'draft' || talkStep ? '「防ぎたいこと」' : '定義と「防ぎたいこと」'}に照らして、崩しにいってください。${work.decided.genan?.ng?.length ? '原案の ng (外に出さない範囲) に触れている所も挙げます。' : ''}
+    const prompt = `次の「${what}」を、下の${step === 'draft' || talkStep ? '「防ぎたいこと」' : '定義と「防ぎたいこと」'}に照らして、崩しにいってください。${ngOf(work.decided.genan).length ? '原案の ng (外に出さない範囲) に触れている所も挙げます。' : ''}
 ${step === 'plot' ? '問いは、5 つの条件を 1 つずつ確かめます。条件 4 は、書き手を別の人に替えた文を実際に作ってみて、同じ答えになるかで見ます。条件 5 は、その問いが人数を増やすために前提を下げていないかも見ます。\n' : ''}「見つけ方」のとおりに確かめ、外れている所だけを挙げてください。好みや、もっと良くする案は挙げません。点数と順位は付けません。案が複数あっても、どれが良いかは書きません。
 
 ${RETURN}

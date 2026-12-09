@@ -170,7 +170,7 @@ function PlotForm({ plot: p, set, talk }: { plot: Plot; set: (p: Plot) => void; 
         <FieldLabel>重さ</FieldLabel>
         <Input value={p.weight ?? ''} onChange={(e) => set({ ...p, weight: e.target.value })} placeholder="写真 4 枚のゆるい体験メモ。1000 字まで。大げさな学びにしない" />
       </Field>
-      {lines('flow', talk ? '持ち時間での流れ（1行に出来事1つと秒数。5行まで）' : '流れ（長い記事だけ。1行にいちばん厚く書く所と配分。5行まで）', talk ? 5 : 3)}
+      {lines('flow', talk ? '持ち時間での流れ（1行に出来事1つと秒数。5行まで）' : '流れ（長い記事だけ。1行にいちばん厚く書く所と配分。3行まで）', talk ? 5 : 3)}
       {talk && lines('need', '画面に要る実物（写真・画面・QR。手元にあるか、公開してよいか）')}
       {lines('out', '入れない話（1行に1つ）', 2)}
     </Section>

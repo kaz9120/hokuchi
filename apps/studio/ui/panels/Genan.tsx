@@ -2,6 +2,7 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { Button, Textarea, ToggleGroup, ToggleGroupItem } from 'takibi-design-system'
 import type { Genan } from '../../shared/types'
+import { ngOf } from '../../shared/types'
 import { api, useLoad } from '../lib/api'
 import type { WorkCtx } from '../pages/Work'
 import { Asks } from './Asks'
@@ -37,10 +38,10 @@ export function GenanPanel({ ctx }: { ctx: WorkCtx }) {
       ) : (
         <Edit ctx={ctx} g={g} set={set} />
       )}
-      {decided && g.ng?.filter(Boolean).length ? (
+      {decided && ngOf(g).length ? (
         <Section title="外に出さない範囲" hint="プロット・絵コンテ・スライドと、見てもらうときにも渡ります">
           <ul className="list-disc pl-5 text-fg">
-            {g.ng.map((c) => (
+            {ngOf(g).map((c) => (
               <li key={c}>{c}</li>
             ))}
           </ul>

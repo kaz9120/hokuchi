@@ -17,10 +17,18 @@ const FIELDS: [keyof Plot, string][] = [
   ['out', '入れない話'],
 ]
 
-const text = (v: unknown): string => {
+/** 欄を 1 行の文にする。届けたい人と動くところは、決まった順に並べる (YAML のキーの順で差が出ないように) */
+const text = (v: unknown, k?: keyof Plot): string => {
   if (!v) return ''
   if (Array.isArray(v)) return v.filter(Boolean).join(' / ')
-  if (typeof v === 'object') return Object.values(v as Record<string, string>).join(' → ')
+  if (k === 'reader') {
+    const r = v as Plot['reader']
+    return [r.who, r.knows && `知っていること: ${r.knows}`, r.stuck && `引っかかっていること: ${r.stuck}`].filter(Boolean).join('。')
+  }
+  if (k === 'move') {
+    const m = v as Plot['move']
+    return [m.before, m.event, m.after].join(' → ')
+  }
   return String(v)
 }
 
@@ -28,8 +36,10 @@ export function PlotFix({ ctx }: { ctx: WorkCtx }) {
   const fix = ctx.view.proposals.plotFix
   const now = ctx.view.work.decided.plot
   if (!fix || !now) return null
-  // 直し案が省いた欄は元のまま残る (サーバが重ねる) ので、書いてある欄だけを比べる
-  const changed = FIELDS.filter(([k]) => fix[k] !== undefined && text(fix[k]) !== text(now[k]))
+  // 直し案が省いた欄は元のまま残る (サーバが重ねる) ので、書いてある欄だけを、重ねた後の形で比べる
+  const merged: Plot = { ...now, ...fix, reader: { ...now.reader, ...(fix.reader ?? {}) }, move: { ...now.move, ...(fix.move ?? {}) } }
+  const changed = FIELDS.filter(([k]) => fix[k] != null && text(merged[k], k) !== text(now[k], k))
+  if (!changed.length) return null
   return (
     <Callout variant="note">
       <CalloutTitle>プロットの直し案</CalloutTitle>
@@ -39,9 +49,9 @@ export function PlotFix({ ctx }: { ctx: WorkCtx }) {
             <div key={k} className="contents">
               <dt className="text-fg-muted">{label}</dt>
               <dd>
-                <span className="text-fg-muted line-through">{text(now[k]) || '(無し)'}</span>
+                <span className="text-fg-muted line-through">{text(now[k], k) || '(無し)'}</span>
                 <br />
-                <span className="text-fg">{text(fix[k]) || '(無し)'}</span>
+                <span className="text-fg">{text(merged[k], k) || '(無し)'}</span>
               </dd>
             </div>
           ))}

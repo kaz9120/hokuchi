@@ -639,13 +639,13 @@ export class Studio {
           return
         }
         // 決まったプロットは話者が押したときだけ書く。後の段で問いや流れが変わったまま進むと、最後に「問いのずれ」として戻ってくるため。
-        // 直し案が欄を省いていたら、その欄は元のまま残す
-        const next = { ...work.decided.plot!, ...fix }
+        // 直し案が欄を省いていたら (空の値も)、その欄は元のまま残す。届けたい人と動くところは中の欄ごとに重ねる
+        const now = work.decided.plot!
+        const given = Object.fromEntries(Object.entries(fix).filter(([, v]) => v != null && v !== '')) as Partial<Plot>
+        const next: Plot = { ...now, ...given, reader: { ...now.reader, ...(given.reader ?? {}) }, move: { ...now.move, ...(given.move ?? {}) } }
         if (!String(next.question ?? '').trim()) throw invalid('直し案に問いがありません')
         updateWork(id, (w) => (w.decided.plot = next))
         appendChat(id, { role: 'system', text: `プロットを直しました: ${next.question}`, tone: 'step' })
-        // 原稿は、骨組みを選んだときに Claude が書き直し済み。絵コンテとスライドは作り直しが重いので、押してから書き直す
-        if (work.step === 'draft') return this.notify(id)
         return this.conductor.ask(id, { prompt: 'プロットを直し案のとおりに直した。直したプロットに合わせて続けて', step: work.step })
       }
       case 'take-back':

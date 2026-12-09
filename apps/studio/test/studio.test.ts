@@ -826,7 +826,7 @@ test('返事は、道具を使う前に書いた段も含めて会話に残す (
   assert.ok(reply.includes('候補を書きました。') && reply.includes('最後の段。'), reply)
 })
 
-test('プロットの直し案が欄を省いたら、その欄は元のまま残す。問いの無い直し案は断る', async () => {
+test('プロットの直し案が欄を省いたら、その欄は元のまま残す。空の問いは省いたものとして扱う', async () => {
   const { id } = await talkAt('storyboard', 'public')
   updateWork(id, (w) => (w.decided.plot = { reader: { who: '人' }, question: '前の問い', opening: 'a', move: { before: 'b', event: 'c', after: 'd' }, ending: 'e', need: ['写真'] }))
   writeProposals(id, (p) => (p.plotFix = { question: '新しい問い' } as any))
@@ -836,7 +836,8 @@ test('プロットの直し案が欄を省いたら、その欄は元のまま�
   assert.deepEqual(plot.need, ['写真'])
   await idle(id)
   writeProposals(id, (p) => (p.plotFix = { question: '' } as any))
-  await assert.rejects(() => Promise.resolve(studio.press(id, 'revise-plot')), /問いがありません/)
+  await studio.press(id, 'revise-plot')
+  assert.equal(readWork(id).work.decided.plot!.question, '新しい問い')
 })
 
 test('出す前の段は、入って最初の 1 回だけノートを読み直し、そのあとの発言は直しの段として扱う', async () => {
@@ -853,4 +854,21 @@ test('出す前の段は、入って最初の 1 回だけノートを読み直�
 test('手元のサーバと画像の URL は開かない', async () => {
   const { urlsIn } = await import('../server/infra/web.ts')
   assert.deepEqual(urlsIn('http://localhost:5280/x と https://example.com/a.png と https://example.com/a・b'), ['https://example.com/a'])
+})
+
+test('プロットの直し案は、届けたい人と動くところを中の欄ごとに重ね、空の値では消さない', async () => {
+  const { id } = await talkAt('slides', 'public')
+  updateWork(id, (w) => (w.decided.plot = { reader: { who: '人', knows: '知っている' }, question: '問い', opening: 'a', move: { before: 'b', event: 'c', after: 'd' }, ending: 'e' }))
+  writeProposals(id, (p) => (p.plotFix = { reader: { who: '別の人' }, move: { after: 'z' }, ending: null } as any))
+  await studio.press(id, 'revise-plot')
+  const plot = readWork(id).work.decided.plot!
+  assert.deepEqual(plot.reader, { who: '別の人', knows: '知っている' })
+  assert.deepEqual(plot.move, { before: 'b', event: 'c', after: 'z' })
+  assert.equal(plot.ending, 'e')
+})
+
+test('外に出さない範囲は、画面の入力欄が残す空の行を落として渡す', async () => {
+  const { ngOf } = await import('../shared/types.ts')
+  assert.deepEqual(ngOf({ ng: ['', ' 社名 ', ''] }), ['社名'])
+  assert.deepEqual(ngOf(null), [])
 })

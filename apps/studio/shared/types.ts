@@ -40,6 +40,9 @@ export type Option = { text: string; note?: string }
 /** 支える話。from は話した記録のどこから取ったか */
 export type Story = { text: string; from?: string }
 /** 原案。言葉の定義は design/words.yaml */
+/** 外に出さない範囲を、空行を落として返す。画面の入力欄は改行のたびに空の行を持つため */
+export const ngOf = (g?: { ng?: string[] } | null) => (g?.ng ?? []).map((x) => x.trim()).filter(Boolean)
+
 export type Genan = {
   view: string
   stories: Story[]

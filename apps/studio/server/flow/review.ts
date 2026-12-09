@@ -62,7 +62,7 @@ export function targetOf(work: Work, p: Proposals = readProposals(work.id).propo
 }
 
 /** 画面のコードを見せるときの約束。どのレビュー役も、画面に出るものだけを見る */
-const SCREEN_ONLY = '画面に出る文字・数字・ラベル・図だけを見てください。CSS や配置の数値、変数名、コードのコメントは挙げません。'
+const SCREEN_ONLY = '画面に出る文字・数字・ラベル・図だけを見てください。CSS や配置の数値、変数名、コードのコメントは挙げません。parts/ から読み込む自己紹介の部品 (肩書きなど) は、話者が用意したものなので挙げません。'
 
 /** 話した記録。原案から始めたものは、写した原案の記録と、この作品で話したこと */
 export const sourcesOf = (work: Work, webLimit = WEB_BUDGET) => [readGenanMaterial(work.id), readMaterial(work.id), webText(work, webLimit)].filter(Boolean).join('\n\n')

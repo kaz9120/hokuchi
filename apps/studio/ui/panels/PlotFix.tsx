@@ -1,6 +1,7 @@
 // 後の段 (絵コンテ・原稿) で Claude が出した、プロットの直し案。決まったプロットと違う欄だけを並べ、話者が押したら差し替える
 import { Button, Callout, CalloutDescription, CalloutTitle } from 'takibi-design-system'
 import type { Plot } from '../../shared/types'
+import { mergePlot } from '../../shared/types'
 import type { WorkCtx } from '../pages/Work'
 
 const FIELDS: [keyof Plot, string][] = [
@@ -37,10 +38,8 @@ export function PlotFix({ ctx }: { ctx: WorkCtx }) {
   const now = ctx.view.work.decided.plot
   if (!fix || !now) return null
   // 直し案が省いた欄は元のまま残る (サーバが重ねる) ので、書いてある欄だけを、重ねた後の形で比べる
-  // 空の値は省いたものとして扱う (サーバと同じ重ね方)
-  const given = Object.fromEntries(Object.entries(fix).filter(([, v]) => v != null && v !== '')) as Partial<Plot>
-  const merged: Plot = { ...now, ...given, reader: { ...now.reader, ...(given.reader ?? {}) }, move: { ...now.move, ...(given.move ?? {}) } }
-  const changed = FIELDS.filter(([k]) => given[k] != null && text(merged[k], k) !== text(now[k], k))
+  const merged = mergePlot(now, fix)
+  const changed = FIELDS.filter(([k]) => text(merged[k], k) !== text(now[k], k))
   if (!changed.length) return null
   return (
     <Callout variant="note">

@@ -47,10 +47,11 @@ export function targetOf(work: Work, p: Proposals = readProposals(work.id).propo
     case 'present': {
       // 画面は絵コンテに写っていない言葉や図を持つことがあるので、シーンのコードも見せる
       const dir = talkDirOf(work)
-      const board = (dir && readText(boardFile(dir))) || ''
-      const scenesDir = dir && join(dir, 'scenes')
-      const files = [join(dir!, 'talk.tsx'), ...(scenesDir && existsSync(scenesDir) ? readdirSync(scenesDir).filter((f) => f.endsWith('.tsx') && f !== '_draft.tsx').sort().map((f) => join(scenesDir, f)) : [])]
-      const scenes = files.filter(existsSync).map((f) => `## ${f.slice(dir!.length + 1)}\n${readText(f) ?? ''}`).join('\n\n')
+      if (!dir) return ''
+      const board = readText(boardFile(dir)) || ''
+      const scenesDir = join(dir, 'scenes')
+      const files = [join(dir, 'talk.tsx'), ...(existsSync(scenesDir) ? readdirSync(scenesDir).filter((f) => f.endsWith('.tsx') && f !== '_draft.tsx').sort().map((f) => join(scenesDir, f)) : [])]
+      const scenes = files.filter(existsSync).map((f) => `## ${f.slice(dir.length + 1)}\n${readText(f) ?? ''}`).join('\n\n')
       return board ? `${board}${scenes ? `\n\n# 画面のコード\n${SCREEN_ONLY}\n\n${scenes}` : ''}` : ''
     }
     case 'trailer':
@@ -64,17 +65,18 @@ export function targetOf(work: Work, p: Proposals = readProposals(work.id).propo
 const SCREEN_ONLY = '画面に出る文字・数字・ラベル・図だけを見てください。CSS や配置の数値、変数名、コードのコメントは挙げません。'
 
 /** 話した記録。原案から始めたものは、写した原案の記録と、この作品で話したこと */
-export const sourcesOf = (work: Work) => [readGenanMaterial(work.id), readMaterial(work.id), webText(work)].filter(Boolean).join('\n\n')
+export const sourcesOf = (work: Work, webLimit = WEB_BUDGET) => [readGenanMaterial(work.id), readMaterial(work.id), webText(work, webLimit)].filter(Boolean).join('\n\n')
+
+/** 照らし合わせに渡す、取ったページの本文の合計の上限 (字)。ページ数で分ける */
+const WEB_BUDGET = 40_000
 
 /** 話者が貼った URL から studio が取った本文。記録には添付のパスしか無いので、照らし合わせで「記録に無い」とされないよう本文も渡す */
-function webText(work: Work): string {
+function webText(work: Work, limit: number): string {
   const dir = join(workDir(work.id), 'files')
   if (!existsSync(dir)) return ''
-  return readdirSync(dir)
-    .filter((f) => /-web\d+\.md$/.test(f))
-    .sort()
-    .map((f) => `## 貼った URL のページ (${f})\n${(readText(join(dir, f)) ?? '').slice(0, 8000)}`)
-    .join('\n\n')
+  const pages = readdirSync(dir).filter((f) => /-web\d+\.md$/.test(f)).sort()
+  const each = Math.floor(limit / Math.max(1, pages.length))
+  return pages.map((f) => `## 貼った URL のページ (${f})\n${(readText(join(dir, f)) ?? '').slice(0, each)}`).join('\n\n')
 }
 
 const RETURN = `答えは次の JSON だけにしてください。前後に説明やコードブロックを付けないでください。挙げるものが無ければ findings を空にします。無理に挙げないでください。
@@ -284,7 +286,7 @@ export function takenText(review: Review, ids: string[]): string {
 export function unknownNumbers(work: Work, text: string): string[] {
   const norm = (s: string) => s.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/(\d),(?=\d{3})/g, '$1')
   const numbers = (s: string) => norm(s.replace(/https?:\/\/\S+/g, '').replace(/!?\[[^\]]*\]\([^)]*\)/g, '')).match(/\d+(?:\.\d+)?/g) ?? []
-  const known = new Set(numbers([sourcesOf(work), yamlText(work.decided.genan ?? {}), yamlText(work.decided.plot ?? {}), yamlText(work.decided.event ?? {})].join('\n')))
+  const known = new Set(numbers([sourcesOf(work, Infinity), yamlText(work.decided.genan ?? {}), yamlText(work.decided.plot ?? {}), yamlText(work.decided.event ?? {})].join('\n')))
   return [...new Set(numbers(text))].filter((n) => !known.has(n))
 }
 

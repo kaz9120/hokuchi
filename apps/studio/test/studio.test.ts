@@ -872,3 +872,12 @@ test('外に出さない範囲は、画面の入力欄が残す空の行を落�
   assert.deepEqual(ngOf({ ng: ['', ' 社名 ', ''] }), ['社名'])
   assert.deepEqual(ngOf(null), [])
 })
+
+test('プロットの直し案は、届けたい人と動くところの中の空の値でも元を消さない', async () => {
+  const { mergePlot } = await import('../shared/types.ts')
+  const now = { reader: { who: '人', knows: '知る' }, question: '問い', opening: 'a', move: { before: 'b', event: 'c', after: 'd' }, ending: 'e' }
+  const next = mergePlot(now, { reader: { who: '別', knows: null } as any, move: { before: '', event: '', after: 'z' } as any, ending: '' })
+  assert.deepEqual(next.reader, { who: '別', knows: '知る' })
+  assert.deepEqual(next.move, { before: 'b', event: 'c', after: 'z' })
+  assert.equal(next.ending, 'e')
+})

@@ -41,8 +41,8 @@ export function GenanPanel({ ctx }: { ctx: WorkCtx }) {
       {decided && ngOf(g).length ? (
         <Section title="外に出さない範囲" hint="プロット・絵コンテ・スライドと、見てもらうときにも渡ります">
           <ul className="list-disc pl-5 text-fg">
-            {ngOf(g).map((c) => (
-              <li key={c}>{c}</li>
+            {ngOf(g).map((c, i) => (
+              <li key={i}>{c}</li>
             ))}
           </ul>
         </Section>

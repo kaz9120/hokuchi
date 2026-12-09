@@ -181,7 +181,7 @@ function inputs(work: Work, step: Step | 'shipped', fresh: boolean): string {
   // 原案の外に出さない範囲は、原案を読ませない記事の書き手にも渡す
   const ng = ngOf(d.genan).length ? `## 外に出さない範囲 (原案の ng。本文・画面・ノートに書かない)\n${ngOf(d.genan).map((x) => `- ${x}`).join('\n')}` : ''
   if (work.kind === 'note' && step === 'draft' && !work.revising) return [plot, ng, own(materialOfStep(work.id, 'draft'))].filter(Boolean).join('\n\n')
-  const parts = [d.genan ? `## 原案${work.kind === 'genan' ? ' (前に決めたもの)' : ' (始めたときの写し。変えない)'}\n${yaml(d.genan)}` : '', plot, d.trailer ? `## 決まった予告編\n${yaml(d.trailer)}` : '', d.core ? `## 伝えたいこと\n${d.core}` : '']
+  const parts = [ng, d.genan ? `## 原案${work.kind === 'genan' ? ' (前に決めたもの)' : ' (始めたときの写し。変えない)'}\n${yaml(d.genan)}` : '', plot, d.trailer ? `## 決まった予告編\n${yaml(d.trailer)}` : '', d.core ? `## 伝えたいこと\n${d.core}` : '']
   const told = readGenanMaterial(work.id)
   if (told) parts.push(`## ${work.kind === 'trailer' ? '本編' : '原案のもとになった、話した記録'} (原文)\n${fresh ? short(told, genanMaterialFile(work.id)) : '(この会話の中にある)'}`)
   parts.push(own(short(readMaterial(work.id), materialFile(work.id))))
@@ -313,6 +313,6 @@ picked: {title: 0, slug: 0}
 `,
   storyboard: PLOT_FIX,
   slides: PLOT_FIX,
-  present: BACK,
+  present: BACK + PLOT_FIX,
   shipped: BACK,
 }

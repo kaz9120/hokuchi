@@ -15,7 +15,7 @@ export const MAX_PAGES = 8
 /** 文から、開いて読む URL を拾う。末尾の句読点と閉じかっこは含めない。手元のサーバと画像は開かない */
 export function urlsIn(text: string): string[] {
   const found = text.match(/https?:\/\/[^\s<>「」『』（）()、。・，]+/g) ?? []
-  return [...new Set(found.map((u) => u.replace(/[.,;:!?'"）)\]]+$/, '')))].filter((u) => !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(u) && !/\.(png|jpe?g|gif|webp|svg)([?#]|$)/i.test(u))
+  return [...new Set(found.map((u) => u.replace(/[.,;:!?'"）)\]]+$/, '')))].filter((u) => !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/i.test(u) && !/\.(png|jpe?g|gif|webp|svg)([?#]|$)/i.test(u))
 }
 
 export async function fetchPage(url: string): Promise<Fetched> {

@@ -7,7 +7,7 @@ import { promisify } from 'node:util'
 import YAML from 'yaml'
 import { refusal, REVIEWERS, stateOf, type Event, type Reviewer, type State } from '../../shared/flow.ts'
 import type { Anchor, Card, FileChange, Genan, HomeView, Kind, Neta, Plot, Prevent, Proposals, SeriesView, ShelfItem, Step, Trailer, Undelivered, Work, WorkView } from '../../shared/types.ts'
-import { KIND_LABEL, STEPS, STEP_LABEL } from '../../shared/types.ts'
+import { KIND_LABEL, STEPS, STEP_LABEL, mergePlot } from '../../shared/types.ts'
 import { NOTES_CLI, PRIVATE, SITE_BUILD, SLIDES_URL, WRANGLER, gitRoot, places, repoRoot } from '../infra/config.ts'
 import { conflict, invalid } from '../infra/errors.ts'
 import { readText, writeText, yamlText } from '../infra/files.ts'
@@ -640,9 +640,7 @@ export class Studio {
         }
         // 決まったプロットは話者が押したときだけ書く。後の段で問いや流れが変わったまま進むと、最後に「問いのずれ」として戻ってくるため。
         // 直し案が欄を省いていたら (空の値も)、その欄は元のまま残す。届けたい人と動くところは中の欄ごとに重ねる
-        const now = work.decided.plot!
-        const given = Object.fromEntries(Object.entries(fix).filter(([, v]) => v != null && v !== '')) as Partial<Plot>
-        const next: Plot = { ...now, ...given, reader: { ...now.reader, ...(given.reader ?? {}) }, move: { ...now.move, ...(given.move ?? {}) } }
+        const next = mergePlot(work.decided.plot!, fix)
         if (!String(next.question ?? '').trim()) throw invalid('直し案に問いがありません')
         updateWork(id, (w) => (w.decided.plot = next))
         appendChat(id, { role: 'system', text: `プロットを直しました: ${next.question}`, tone: 'step' })

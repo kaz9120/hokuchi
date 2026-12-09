@@ -43,6 +43,13 @@ export type Story = { text: string; from?: string }
 /** 外に出さない範囲を、空行を落として返す。画面の入力欄は改行のたびに空の行を持つため */
 export const ngOf = (g?: { ng?: string[] } | null) => (g?.ng ?? []).map((x) => x.trim()).filter(Boolean)
 
+/** プロットの直し案を重ねる。空の値 (null・空文字) は省いたものとして元を残し、届けたい人と動くところは中の欄ごとに重ねる。サーバと画面が同じ重ね方を使う */
+export function mergePlot(now: Plot, fix: Partial<Plot>): Plot {
+  const keep = <T extends object>(o: T | undefined) => Object.fromEntries(Object.entries(o ?? {}).filter(([, v]) => v != null && v !== '')) as Partial<T>
+  const given = keep(fix)
+  return { ...now, ...given, reader: { ...now.reader, ...keep(fix.reader) }, move: { ...now.move, ...keep(fix.move) } }
+}
+
 export type Genan = {
   view: string
   stories: Story[]

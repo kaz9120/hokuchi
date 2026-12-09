@@ -24,6 +24,9 @@ import { advanceOf, askOf, choresOf, isOut, today, turnOf } from './steps.ts'
 import { REVIEWERS_OF, startReview, takenText, unknownNumbers } from './review.ts'
 import { hasBrowser, theSite } from '../infra/site.ts'
 import { MAX_PAGES, fetchPage, urlsIn, type Fetched } from '../infra/web.ts'
+
+/** studio が取ったページの本文のファイル */
+const WEB_TEXT = /-web\d+\.md$/
 import { saveStamps, settle } from '../store/stamps.ts'
 
 const run = promisify(execFile)
@@ -315,7 +318,8 @@ export class Studio {
       if (existsSync(filesDir(id)))
         for (const f of readdirSync(filesDir(id))) {
           copyFileSync(join(filesDir(id), f), join(filesDir(work.id), f))
-          if (kind === 'note') copyFileSync(join(filesDir(id), f), join(noteDir(work.note!.slug), 'assets', f))
+          // 取ったページの本文 (他サイトの文章) は、記事の assets/ に写さない
+          if (kind === 'note' && !WEB_TEXT.test(f)) copyFileSync(join(filesDir(id), f), join(noteDir(work.note!.slug), 'assets', f))
         }
     } else if (kind === 'trailer') {
       if (src.kind !== 'note' && src.kind !== 'talk') throw invalid('予告編は、記事か発表から作ります')
@@ -1199,7 +1203,8 @@ function prepareTalkDir(work: Work) {
   if (!dir) return
   mkdirSync(join(dir, 'assets'), { recursive: true })
   const files = filesDir(work.id)
-  if (existsSync(files)) for (const f of readdirSync(files)) if (!existsSync(join(dir, 'assets', f))) copyFileSync(join(files, f), join(dir, 'assets', f))
+  // 取ったページの本文 (他サイトの文章) は、公開リポジトリにもなるトークの assets/ に写さない
+  if (existsSync(files)) for (const f of readdirSync(files)) if (!WEB_TEXT.test(f) && !existsSync(join(dir, 'assets', f))) copyFileSync(join(files, f), join(dir, 'assets', f))
 }
 
 /** 発表の表紙。サイトの開発サーバが撮る og.png */

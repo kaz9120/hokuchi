@@ -55,7 +55,7 @@ function phaseOf(work: Work, step: Step | 'shipped'): Phase {
       }
     case 'present': {
       // 出す前の段。入って最初の 1 回 (「このスライドで出す」) だけノートを読み直す。そのあとの発言と、出したあとの手直しは直しの段として扱う
-      const reread = !work.reworking && !readRuns(work.id).some((r) => r.type === 'end' && r.step === 'present' && r.result === 'done')
+      const reread = !work.reworking && !readRuns(work.id).some((r) => r.type === 'end' && r.step === 'present' && r.what === 'claude' && r.result === 'done')
       if (!reread) return talk && hasLook(talk) ? lookedPhase(talk) : { dir: 'crafting-presentation', file: 'fix', todo: '指されたコマを直し、check を回す' }
       const back = work.from ? '発表にあって原案に無い話を proposals.yaml の back に、話者の直しから見つけた新しい「防ぎたいこと」を prevent に 1 つまで書く。無ければ書かない' : ''
       return { dir: 'crafting-presentation', file: 'after', todo: `ノートを${work.decided.scope === 'public' ? '公開物' : '配布物'}として読み直して直す。${back}` }
@@ -144,7 +144,8 @@ function recentReplies(id: string, n = 3): string {
   return readChat(id)
     .filter((c) => c.role === 'claude')
     .slice(-n)
-    .map((c) => `- ${c.text.replace(/\s+/g, ' ').slice(0, 500)}`)
+    // 結論と問いは返事の最後の段にあるので、末尾を渡す (返事は道具を使う前の段も含む)
+    .map((c) => `- ${c.text.replace(/\s+/g, ' ').slice(-500)}`)
     .join('\n')
 }
 
@@ -276,7 +277,7 @@ const SHAPES: Record<Step | 'shipped', string> = {
       from: 話した記録の日時か、そこにある言葉
   conflicts: [時期によって食い違う話。無ければ書かない]
   ng: [外に出してはいけない範囲。会社・他人が関わる題材で、話者に聞いて書く。無ければ書かない]
-asks: [見方が立たないとき・出来事の間の理由が無いときだけ、話者に聞く問い。3 つまで。無ければ書かない]
+asks: [話者に聞く問い。3 つまで。軽い題材・短く済ませたいときは書かない]
 `,
   plot: `plots:                       # 3 つまで。1 つずつ届けたい人か問いが違う
   - reader: {who: 届けたい人の、いまの状況, knows: すでに知っていること, stuck: いま引っかかっていること}

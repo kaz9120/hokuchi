@@ -881,3 +881,11 @@ test('プロットの直し案は、届けたい人と動くところの中の�
   assert.deepEqual(next.move, { before: 'b', event: 'c', after: 'z' })
   assert.equal(next.ending, 'e')
 })
+
+test('プロットの直し案で、届けたい人や動くところが文で書かれていたら、その欄は元のまま残す', async () => {
+  const { mergePlot } = await import('../shared/types.ts')
+  const now = { reader: { who: '人' }, question: '問い', opening: 'a', move: { before: 'b', event: 'c', after: 'd' }, ending: 'e' }
+  const next = mergePlot(now, { reader: '別の人' as any, move: '前 → 後' as any })
+  assert.deepEqual(next.reader, { who: '人' })
+  assert.deepEqual(next.move, { before: 'b', event: 'c', after: 'd' })
+})

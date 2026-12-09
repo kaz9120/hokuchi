@@ -38,4 +38,9 @@ if (proposals) {
     writeFileSync(proposals, `${cur}\n${body}${plots}${trailers}ask: {kind: choose, text: 候補を選ぶ}\n`)
   }
 }
-out({ type: 'result', subtype: 'success', is_error: false, result: '候補を書きました。', total_cost_usd: 0.01, session_id: session })
+// 「#二段」は、道具を使ったあとにもう 1 段書く。result には最後の段だけが入る (本物の claude と同じ)
+if (prompt.includes('#二段')) {
+  out({ type: 'stream_event', event: { type: 'message_start' } })
+  out({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: '最後の段。' } } })
+}
+out({ type: 'result', subtype: 'success', is_error: false, result: prompt.includes('#二段') ? '最後の段。' : '候補を書きました。', total_cost_usd: 0.01, session_id: session })

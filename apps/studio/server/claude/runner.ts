@@ -205,7 +205,8 @@ export function startRun(opts: RunOptions): Run {
           for (const c of m.message?.content ?? []) if (c.type === 'tool_use') onEvent({ type: 'tool', name: c.name, summary: summarize(c.name, c.input) })
         } else if (m.type === 'result') {
           if (m.is_error || m.subtype !== 'success') finish({ type: 'failed', message: String(m.result ?? m.subtype ?? 'Claude の実行が失敗しました'), stopped })
-          else finish({ type: 'done', text: String(m.result ?? text).trim() || text.trim(), costUsd: Number(m.total_cost_usd ?? 0), sessionId: m.session_id ?? session })
+          // 残すのは、流した文の全部。result は最後の道具のあとの文だけなので、道具を使う前に書いた問いが、返事が終わると画面から消えていた (2026-12)
+          else finish({ type: 'done', text: text.trim() || String(m.result ?? '').trim(), costUsd: Number(m.total_cost_usd ?? 0), sessionId: m.session_id ?? session })
         }
       }
     })

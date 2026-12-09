@@ -818,3 +818,10 @@ test('スライドの段でも見てもらえる。Fable には、話者がこ�
   assert.ok(call.stdin.includes('発表より前に知っていたことは、言ってよい'))
   assert.ok(call.stdin.includes('話すこと'))
 })
+
+test('返事は、道具を使う前に書いた段も含めて会話に残す (最後の段だけだと、前に書いた問いが消える)', async () => {
+  const id = studio.start('話す #二段')
+  await idle(id)
+  const reply = readChat(id).filter((c) => c.role === 'claude').at(-1)!.text
+  assert.ok(reply.includes('候補を書きました。') && reply.includes('最後の段。'), reply)
+})

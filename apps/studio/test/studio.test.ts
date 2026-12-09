@@ -895,3 +895,14 @@ test('返事に残すのは、問いを含む前の返しと最後の返し。�
   assert.equal(replyOf(['Answers are in. Moving on.', '表紙を先に作ります。', '1. 問いです', 'どちらにしますか？', '絵コンテを直しました。\n\nhttps://example.com/a\n\n`bun run check`']), '1. 問いです\n\nどちらにしますか？\n\n絵コンテを直しました。\n\nhttps://example.com/a\n\n`bun run check`')
   assert.equal(replyOf(['Done.']), 'Done.')
 })
+
+test('記事のプロットの put に書いた過去の記事の画像は、プロットを決めると原稿の assets/ に写る', async () => {
+  const id = await made('note')
+  const dir = join(root, 'archive', '2025-11-30-old', 'assets')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'sf.png'), 'png')
+  const plot = { reader: { who: '人' }, question: '問い', opening: 'a', move: { before: 'b', event: 'c', after: 'd' }, ending: 'e', put: ['StrengthsFinder の結果: articles/note/2025-11-30-old/assets/sf.png'] }
+  await studio.press(id, 'decide-plot', { decided: { plot } })
+  const { work } = readWork(id)
+  assert.ok(existsSync(join(PRIVATE, 'notes', work.note!.slug, 'assets', 'sf.png')))
+})

@@ -25,6 +25,19 @@ import { REVIEWERS_OF, startReview, takenText, unknownNumbers } from './review.t
 import { hasBrowser, theSite } from '../infra/site.ts'
 import { MAX_PAGES, fetchPage, urlsIn, type Fetched } from '../infra/web.ts'
 
+/** プロットの put に書いた過去の記事の画像 (articles/note/<記事>/assets/<名前>) を、原稿の assets/ に写す。
+ *  記事の書き手はファイルを写せないので、振り返りの記事で過去の画像を使うと、話者が画面の外で写すことになっていた (2026-12) */
+function copyArchiveImages(work: Work) {
+  const dest = join(noteDir(work.note!.slug), 'assets')
+  for (const line of work.decided.plot?.put ?? [])
+    for (const m of String(line).matchAll(/articles\/note\/([^/\s]+)\/assets\/([^\s)'"、。]+)/g)) {
+      const src = join(places.archive, m[1], 'assets', m[2])
+      if (!existsSync(src)) continue
+      mkdirSync(dest, { recursive: true })
+      if (!existsSync(join(dest, m[2]))) copyFileSync(src, join(dest, m[2]))
+    }
+}
+
 /** studio が取ったページの本文のファイル */
 const WEB_TEXT = /-web\d+\.md$/
 import { saveStamps, settle } from '../store/stamps.ts'
@@ -866,6 +879,7 @@ export class Studio {
     })
     const { work: next } = readWork(id)
     if (next.kind === 'talk' && to === 'storyboard') prepareTalkDir(next)
+    if (next.kind === 'note' && to === 'draft' && next.note?.slug) this.write(id, () => copyArchiveImages(next))
     appendChat(id, { role: 'system', text: to ? `「${STEP_LABEL[to]}」に進みました` : '原案を決めました。記事や発表にできます', tone: 'step' })
     // 絵コンテに入るときは、プロットの置くもの (put) とイベントの URL を先に開いて画面を撮る。話者に同じ URL を貼り直させないため
     const urls = next.kind === 'talk' && to === 'storyboard' && hasBrowser() ? this.unfetched(next, [...(next.decided.plot?.put ?? []), next.decided.event?.url ?? ''].join('\n')) : []

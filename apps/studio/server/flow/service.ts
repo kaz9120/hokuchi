@@ -856,6 +856,8 @@ export class Studio {
       }
       delete p.picked
       delete p.ask
+      // 押さずに次の段へ進んだプロットの直し案は、その段のものなので持ち越さない
+      delete p.plotFix
     })
     const { work: next } = readWork(id)
     if (next.kind === 'talk' && to === 'storyboard') prepareTalkDir(next)

@@ -37,8 +37,10 @@ export function PlotFix({ ctx }: { ctx: WorkCtx }) {
   const now = ctx.view.work.decided.plot
   if (!fix || !now) return null
   // 直し案が省いた欄は元のまま残る (サーバが重ねる) ので、書いてある欄だけを、重ねた後の形で比べる
-  const merged: Plot = { ...now, ...fix, reader: { ...now.reader, ...(fix.reader ?? {}) }, move: { ...now.move, ...(fix.move ?? {}) } }
-  const changed = FIELDS.filter(([k]) => fix[k] != null && text(merged[k], k) !== text(now[k], k))
+  // 空の値は省いたものとして扱う (サーバと同じ重ね方)
+  const given = Object.fromEntries(Object.entries(fix).filter(([, v]) => v != null && v !== '')) as Partial<Plot>
+  const merged: Plot = { ...now, ...given, reader: { ...now.reader, ...(given.reader ?? {}) }, move: { ...now.move, ...(given.move ?? {}) } }
+  const changed = FIELDS.filter(([k]) => given[k] != null && text(merged[k], k) !== text(now[k], k))
   if (!changed.length) return null
   return (
     <Callout variant="note">

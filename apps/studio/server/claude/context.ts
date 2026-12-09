@@ -242,6 +242,7 @@ ${rules(step)}
 - 候補は会話の文に埋めず、proposals.yaml に書く (YAML。知らないキーは残す)。画面がカードにし、話者が選んで決める。話者の発言が明らかに 1 つを選んでいるときは picked にその番号 (0 始まり) を書く (例: picked: {plot: 1})
 - 返事の最後に、話者に求めることを 1 つ proposals.yaml の ask に書く。形は ask: {kind: choose|answer|read|press, text: 1 行}。text は話者が次にすることを、動詞で終わる 1 文で書く (例:「3 つの問いから選ぶか、話して直す」)
 - 返事は短く、結論から書く。話者に聞きたいことは番号付きで、1 つずつ答えられる形にする
+- 書いた文はすべて、そのまま話者の画面に残る。道具を使う合間に途中経過 (「〜を読みます」「Next I'll …」) を書かず、話者への返事は作業を終えてから最後にまとめて日本語で書く
 - 書けるのは作品の置き場だけ。デプロイ・コミット・push・削除はできない (話者が画面で押したときに studio が行う)
 - 動かせるコマンドは次の形だけ。作業場所 (リポジトリのルート) から、cd や && でつながずに、この形のまま動かす: \`node tools/notes/cli.mjs lint <名前>\`・\`bun run check <発表のフォルダの絶対パス> --motion\`・\`node .claude/skills/crafting-presentation/scripts/wave.mjs <絵コンテ>\`・\`node .claude/skills/crafting-presentation/scripts/rehearse.mjs <発表のフォルダの絶対パス>\`・\`bun run typecheck\`・\`bun run eyecatch ...\`。読むだけなら Read・Glob・Grep を使う
 - Fable や Gemini に見てもらうのは、話者が画面の「見てもらう」から頼むとき。studio が確かめ済みの事実と決まった値を揃えて渡す。会話で頼まれても、自分でサブエージェントにレビューさせず、「見てもらう」を案内する

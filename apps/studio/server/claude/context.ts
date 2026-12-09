@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import YAML from 'yaml'
 import type { Change, Step, Work } from '../../shared/types.ts'
-import { KIND_LABEL, STEP_LABEL, ngOf } from '../../shared/types.ts'
+import { KIND_LABEL, STEP_LABEL, ngOf, wantsOf } from '../../shared/types.ts'
 import { PRIVATE, places, repoRoot, shownDir } from '../infra/config.ts'
 import { designText } from '../store/design.ts'
 import { readRuns } from '../store/works.ts'
@@ -181,7 +181,9 @@ function inputs(work: Work, step: Step | 'shipped', fresh: boolean): string {
   // 原案の外に出さない範囲は、原案を読ませない記事の書き手にも渡す
   const ng = ngOf(d.genan).length ? `## 外に出さない範囲 (原案の ng。本文・画面・ノートに書かない)\n${ngOf(d.genan).map((x) => `- ${x}`).join('\n')}` : ''
   if (work.kind === 'note' && step === 'draft' && !work.revising) return [plot, ng, own(materialOfStep(work.id, 'draft'))].filter(Boolean).join('\n\n')
-  const parts = [ng, d.genan ? `## 原案${work.kind === 'genan' ? ' (前に決めたもの)' : ' (始めたときの写し。変えない)'}\n${yaml(d.genan)}` : '', plot, d.trailer ? `## 決まった予告編\n${yaml(d.trailer)}` : '', d.core ? `## 伝えたいこと\n${d.core}` : '']
+  // 入れたいと言った話は、文で頼むだけだとプロットで落ちる回があった。欄にして、プロットを立てる段に見出しで渡す
+  const wants = step === 'plot' && wantsOf(d.genan).length ? `## 話者が入れたいと言った話 (原案の wants。1 つ目の案の path か move に全部入れる。out に回すなら、返事で理由を添えて聞く)\n${wantsOf(d.genan).map((x) => `- ${x}`).join('\n')}` : ''
+  const parts = [ng, wants, d.genan ? `## 原案${work.kind === 'genan' ? ' (前に決めたもの)' : ' (始めたときの写し。変えない)'}\n${yaml(d.genan)}` : '', plot, d.trailer ? `## 決まった予告編\n${yaml(d.trailer)}` : '', d.core ? `## 伝えたいこと\n${d.core}` : '']
   const told = readGenanMaterial(work.id)
   if (told) parts.push(`## ${work.kind === 'trailer' ? '本編' : '原案のもとになった、話した記録'} (原文)\n${fresh ? short(told, genanMaterialFile(work.id)) : '(この会話の中にある)'}`)
   parts.push(own(short(readMaterial(work.id), materialFile(work.id))))
@@ -279,6 +281,7 @@ const SHAPES: Record<Step | 'shipped', string> = {
       from: 話した記録の日時か、そこにある言葉
   conflicts: [時期によって食い違う話。無ければ書かない]
   ng: [外に出してはいけない範囲。会社・他人が関わる題材で、話者に聞いて書く。無ければ書かない]
+  wants: [話者が「入れたい」「盛り込みたい」と言った話。話者の言い方で 1 行に 1 つ。無ければ書かない]
 asks: [話者に聞く問い。3 つまで。軽い題材・短く済ませたいときは書かない]
 `,
   plot: `plots:                       # 3 つまで。1 つずつ届けたい人か問いが違う

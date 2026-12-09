@@ -2,7 +2,7 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { Button, Textarea, ToggleGroup, ToggleGroupItem } from 'takibi-design-system'
 import type { Genan } from '../../shared/types'
-import { ngOf } from '../../shared/types'
+import { ngOf, wantsOf } from '../../shared/types'
 import { api, useLoad } from '../lib/api'
 import type { WorkCtx } from '../pages/Work'
 import { Asks } from './Asks'
@@ -38,6 +38,15 @@ export function GenanPanel({ ctx }: { ctx: WorkCtx }) {
       ) : (
         <Edit ctx={ctx} g={g} set={set} />
       )}
+      {decided && wantsOf(g).length ? (
+        <Section title="入れたい話" hint="プロットは、これを全部入れます。外すときは聞きます">
+          <ul className="list-disc pl-5 text-fg">
+            {wantsOf(g).map((c, i) => (
+              <li key={i}>{c}</li>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
       {decided && ngOf(g).length ? (
         <Section title="外に出さない範囲" hint="プロット・絵コンテ・スライドと、見てもらうときにも渡ります">
           <ul className="list-disc pl-5 text-fg">
@@ -90,6 +99,9 @@ function Edit({ ctx, g, set }: { ctx: WorkCtx; g: Genan; set: (g: Genan) => void
           <Plus aria-hidden />
           話を足す
         </Button>
+      </Section>
+      <Section title="入れたい話" hint="記事や発表に必ず入れる話。1 行に 1 つ。プロットは、これを全部入れます">
+        <Textarea rows={2} value={(g.wants ?? []).join('\n')} onChange={(e) => set({ ...g, wants: e.target.value.split('\n') })} aria-label="入れたい話" />
       </Section>
       <Section title="外に出さない範囲" hint="社名・人名・日付・社内のやり取りなど。1 行に 1 つ。記事や発表の書き手と、見てもらう相手に渡ります">
         <Textarea rows={2} value={(g.ng ?? []).join('\n')} onChange={(e) => set({ ...g, ng: e.target.value.split('\n') })} aria-label="外に出さない範囲" />

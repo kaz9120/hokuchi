@@ -357,6 +357,13 @@ test('話した記録とプロットに無い数字を、原稿の段落に出�
   assert.deepEqual(unknownNumbers(w, '240gの台を 1000円で買い、30分使った。![図](assets/20260101.png)'), ['30'])
 })
 
+test('原案の入れたい話は、プロットを立てる段に見出しで渡り、原稿の段には渡らない', () => {
+  const w = createWork('note')
+  w.decided.genan = { view: 'x', stories: [], wants: ['IT 業界への当たりが変わったヘビーな 1 年'] }
+  assert.ok(systemPrompt(w, 'plot', true).includes('## 話者が入れたいと言った話'))
+  assert.ok(!systemPrompt(w, 'draft', true).includes('IT 業界への当たり'))
+})
+
 test('原案の ng に「」で写した言い方が本文にあれば出す', () => {
   const w = createWork('note')
   w.decided.genan = { view: 'x', stories: [], ng: ['前半のリニューアルの結果 (「使われなかった機能」「寿命が半年」)', '同僚の実名'] }

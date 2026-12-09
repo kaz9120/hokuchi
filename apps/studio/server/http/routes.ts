@@ -61,7 +61,7 @@ export function routes(studio: Studio, sessions: Sessions) {
   })
   r.post('/api/works/:id/say', async ({ params, body }) => {
     const b = await body()
-    studio.say(need(params.id), { text: String(b.text ?? ''), files: b.files ?? [], anchors: b.anchors ?? [], mode: b.mode === 'interrupt' ? 'interrupt' : 'after' })
+    await studio.say(need(params.id), { text: String(b.text ?? ''), files: b.files ?? [], anchors: b.anchors ?? [], mode: b.mode === 'interrupt' ? 'interrupt' : 'after' })
     return studio.view(params.id)
   })
   r.post('/api/works/:id/stop', ({ params }) => {

@@ -31,6 +31,9 @@ export type Job = {
 }
 
 export type Kept = { text: string; saved: string[]; anchors: Anchor[]
+  /** 貼った URL を studio が開いて取った本文のファイル (作品のフォルダからの相対) と、開けなかった URL */
+  pages?: string[]
+  unread?: string[]
 }
 
 type Slot = { live: Live; run: Run | null; queue: Job[]; waiting: Job | null; attempt: number; continued: number; interrupting?: boolean; repaired?: boolean }

@@ -764,3 +764,9 @@ test('見た目の差: 数字 1 文字ほどの小さな変化でも「変わっ
   assert.equal(t.kind, 'tint')
   assert.equal(t.strong, 0)
 })
+
+test('話した文から URL を拾う。句読点と閉じかっこは含めず、同じ URL は 1 つにする', async () => {
+  const { urlsIn } = await import('../server/infra/web.ts')
+  assert.deepEqual(urlsIn('これ見て https://example.com/a。あと（https://example.com/b）と https://example.com/a'), ['https://example.com/a', 'https://example.com/b'])
+  assert.deepEqual(urlsIn('URL は無い'), [])
+})

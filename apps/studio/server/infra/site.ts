@@ -40,6 +40,7 @@ export function theSite(): Site {
   if (!site) throw new Error('サイトの開発サーバがまだ立っていません')
   return site
 }
+export const hasBrowser = () => !!browser
 export function theBrowser(): Browser {
   if (!browser) throw new Error('ブラウザがまだ立っていません')
   return browser

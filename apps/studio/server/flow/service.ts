@@ -22,7 +22,8 @@ import { appendChat, appendMaterial, appendRun, closeReview, readRuns, costOf, c
 import { Conductor, type Job, type Kept } from './conductor.ts'
 import { advanceOf, askOf, choresOf, isOut, today, turnOf } from './steps.ts'
 import { REVIEWERS_OF, startReview, takenText, unknownNumbers } from './review.ts'
-import { theSite } from '../infra/site.ts'
+import { hasBrowser, theSite } from '../infra/site.ts'
+import { fetchPage, urlsIn, type Fetched } from '../infra/web.ts'
 import { saveStamps, settle } from '../store/stamps.ts'
 
 const run = promisify(execFile)
@@ -337,13 +338,34 @@ export class Studio {
     return work.id
   }
 
-  say(id: string, { text, files = [], anchors = [], mode = 'after' }: { text: string; files?: Attachment[]; anchors?: Anchor[]; mode?: 'after' | 'interrupt' }) {
+  /** 話す。文に URL があれば、先に studio のブラウザでページを開いて本文を作品のフォルダに残し、そのファイルを Claude に渡す */
+  say(id: string, args: { text: string; files?: Attachment[]; anchors?: Anchor[]; mode?: 'after' | 'interrupt' }): void | Promise<void> {
     const { work } = readWork(id)
     this.guard(work, 'talk')
-    if (!text.trim() && !files.length && !anchors.length) throw invalid('話したことを入れてください')
+    if (!args.text.trim() && !args.files?.length && !args.anchors?.length) throw invalid('話したことを入れてください')
+    const urls = urlsIn(args.text)
+    if (!urls.length || !hasBrowser()) return this.sayNow(id, args, [])
+    // 開いている間は画面に出す。開けなくても話したことは送る (開けなかった URL として Claude に渡す)
+    appendChat(id, { role: 'system', text: `貼られた URL を開いています: ${urls.join('、')}`, tone: 'info' })
+    this.notify(id)
+    return Promise.all(urls.map(fetchPage))
+      .then((pages) => this.sayNow(id, args, pages))
+      .catch((e) => {
+        appendChat(id, { role: 'system', text: `話したことを送れませんでした: ${String((e as Error).message ?? e)}`, tone: 'error' })
+        this.notify(id)
+      })
+  }
+
+  private sayNow(id: string, { text, files = [], anchors = [], mode = 'after' }: { text: string; files?: Attachment[]; anchors?: Anchor[]; mode?: 'after' | 'interrupt' }, fetched: Fetched[]) {
+    const { work } = readWork(id)
     let saved: string[] = []
-    this.write(id, () => (saved = this.saveFiles(work, files)))
-    const job = this.sayJob(work, { text, saved, anchors })
+    let pages: string[] = []
+    this.write(id, () => {
+      saved = this.saveFiles(work, files)
+      pages = this.savePages(work, fetched)
+    })
+    const unread = fetched.flatMap((f) => ('error' in f ? [`${f.url} (${f.error})`] : []))
+    const job = this.sayJob(work, { text, saved, anchors, pages, unread })
     this.stopReview(id)
     // 選んでいない指摘は、話したら見送りにする (話したことで中身が変わり、指摘が古くなる)
     closeReview(id, [])
@@ -357,21 +379,36 @@ export class Studio {
 
   private sayJob(work: Work, keep: Kept): Job {
     const { id } = work
-    const { text, saved, anchors } = keep
+    const { text, saved, anchors, pages = [], unread = [] } = keep
     const step: Step | 'shipped' = isOut(work) ? 'shipped' : work.step
     // 会話と材料には、Claude に渡す時に書く (待っている間に止まったら、送らずに残すため)
     const record = () => {
       appendChat(id, { role: 'you', text, files: saved.length ? saved : undefined, anchors: anchors.length ? anchors : undefined })
-      appendMaterial(id, work.step, [anchors.length ? anchors.map((a) => `［${a.label}${a.quote ? `「${a.quote}」` : ''}について］`).join(' ') : '', text].filter(Boolean).join('\n'), saved)
+      appendMaterial(id, work.step, [anchors.length ? anchors.map((a) => `［${a.label}${a.quote ? `「${a.quote}」` : ''}について］`).join(' ') : '', text].filter(Boolean).join('\n'), [...saved, ...pages])
     }
     const prompt = [
       anchors.length ? `指している場所:\n${anchors.map((a) => `- ${a.label}${a.quote ? `「${a.quote}」` : ''}`).join('\n')}` : '',
       saved.length ? `貼った画像: ${saved.map((f) => join(workDir(id), f)).join('、')}${assetsDirOf(work) ? `（${assetsDirOf(work)} にも写した）` : ''}` : '',
+      pages.length ? `貼った URL は studio がブラウザで開き、本文をファイルに残した。WebFetch で取り直さず、このファイルを読む: ${pages.map((f) => join(workDir(id), f)).join('、')}` : '',
+      unread.length ? `studio のブラウザでも開けなかった URL: ${unread.join('、')}。中身が要るなら、話者に本文かスクリーンショットを貼ってもらう` : '',
       text,
     ]
       .filter(Boolean)
       .join('\n\n')
     return { prompt, step, onStart: record, label: text || anchors.map((a) => a.label).join('・'), keep }
+  }
+
+  /** 取ったページを files/ に Markdown で残す。話者が貼ったものと同じく、作品の材料になる */
+  private savePages(work: Work, fetched: Fetched[]): string[] {
+    const ok = fetched.filter((f): f is Extract<Fetched, { text: string }> => 'text' in f)
+    if (!ok.length) return []
+    mkdirSync(filesDir(work.id), { recursive: true })
+    const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
+    return ok.map((f, i) => {
+      const name = `${stamp}-web${i + 1}.md`
+      writeFileSync(join(filesDir(work.id), name), `# ${f.title}\n\n- URL: ${f.url}\n- 取った日時: ${new Date().toISOString()}\n\n${f.text}\n`)
+      return `files/${name}`
+    })
   }
 
   private saveFiles(work: Work, files: Attachment[]): string[] {

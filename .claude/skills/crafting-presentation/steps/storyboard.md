@@ -6,7 +6,7 @@
 
 開くもの: `references/storyboard.md`・`references/slide-design.md`・`references/language.md`・`../writing-note/references/voice.md`・`../writing-note/references/ai-tells.md`・`references/style-defaults.md`・`references/message-map.md` (Phase 4)、`references/reduce.md`・`references/story.md` (Phase 6)
 
-## Phase 4 — 完全版の絵コンテを書く
+## Phase 4 — 絵コンテを書く
 
 `references/storyboard.md`、`references/slide-design.md`、`references/language.md` を開きます。持ち時間が 10 分未満なら、完全版は書きません。プロットの `flow` のとおりに、持ち時間の 1.3 倍までで書きます。`flow` に無い章と `out` の話は足しません。足したい話は書かずに、返事で 1 行ずつ挙げます (2026-12 の 5 分の LT で 11 分半の完全版を書き、「話が多い」「面白くない」で 3 回作り直した)。
 
@@ -39,7 +39,7 @@
 
 ## Phase 5 — 話者に見せる (関門)
 
-書き上げた完全版を話者に見せます。読み手に読ませるかは話者が決めます。studio では、話者が「見てもらう」から、事情を知らない AI・Fable・Gemini・話した記録との照らし合わせを 1 つずつ頼み、採った指摘だけが届きます。頼まれていないのに、サブエージェントに読ませて直すことはしません。ターミナルで進めるときは、見せる前に「読み手に読ませますか」と聞きます。
+書き上げた絵コンテを話者に見せます。読み手に読ませるかは話者が決めます。studio では、話者が「見てもらう」から、事情を知らない AI・Fable・Gemini・話した記録との照らし合わせを 1 つずつ頼み、採った指摘だけが届きます。頼まれていないのに、サブエージェントに読ませて直すことはしません。ターミナルで進めるときは、見せる前に「読み手に読ませますか」と聞きます。
 
 実装の下書きのシーンがあり、話者が通しで見たいと言ったら、合成音声の動画を作ります (`references/rehearsal.md`)。
 

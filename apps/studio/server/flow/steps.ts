@@ -17,7 +17,7 @@ export const ADVANCES: Record<Kind, Advance[]> = {
     { action: 'to-publish', from: 'draft', to: 'publish', label: '公開の準備へ', prompt: '原稿はこれでよい。公開の準備に進んでほしい。タイトル・タグ・置き場の名前・見出し画像のモチーフの案を書いて' },
   ],
   talk: [
-    { action: 'decide-plot', from: 'plot', to: 'storyboard', label: 'このプロットで絵コンテへ', prompt: 'プロットが決まった。トークのフォルダを用意したので、完全版の絵コンテを書き、下書きのシーンを置いて' },
+    { action: 'decide-plot', from: 'plot', to: 'storyboard', label: 'このプロットで絵コンテへ', prompt: 'プロットが決まった。トークのフォルダを用意したので、絵コンテを書き、下書きのシーンを置いて。要る実物は最初の返事で頼んで' },
     { action: 'decide-storyboard', from: 'storyboard', to: 'slides', label: 'この絵コンテで作る', prompt: '絵コンテが決まった。シーンを実装し、check で確かめて' },
     // 出す前に、ノートを公開物・配布物として読み直す。発表した後ではなく出す前に読み直すのは、話者が登壇の前に資料を出して共有するため
     { action: 'ready', from: 'slides', to: 'present', label: 'このスライドで出す', prompt: 'スライドが決まった。出す前に、ノートを会場にいなかった人が読んでも通じる形に読み直して直し、原案に足す話があれば書いて' },

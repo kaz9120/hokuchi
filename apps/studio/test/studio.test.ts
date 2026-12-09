@@ -889,3 +889,9 @@ test('プロットの直し案で、届けたい人や動くところが文で�
   assert.deepEqual(next.reader, { who: '人' })
   assert.deepEqual(next.move, { before: 'b', event: 'c', after: 'd' })
 })
+
+test('返事に残すのは日本語の段と最後の段。英語の途中経過は落とす', async () => {
+  const { replyOf } = await import('../server/claude/runner.ts')
+  assert.equal(replyOf(['Answers are in. Moving on.', "Fine, I'll edit.", '1. 問いです', '絵コンテを直しました。\n\nhttps://example.com/a\n\n`bun run check`']), '1. 問いです\n\n絵コンテを直しました。\n\nhttps://example.com/a\n\n`bun run check`')
+  assert.equal(replyOf(['Done.']), 'Done.')
+})

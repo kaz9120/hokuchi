@@ -105,6 +105,13 @@ export function claudeArgs({ sessionId, writable, denyWrite = [], denyRead = [] 
   ]
 }
 
+/** 会話に残す返事。道具をはさんで書いた返し (segments) のうち、日本語を含まない途中経過は落とす。最後の返しはいつも残す */
+export function replyOf(segments: string[]): string {
+  const parts = segments.map((p) => p.trim()).filter(Boolean)
+  const ja = /[\u3040-\u30ff\u3400-\u9fff]/
+  return parts.filter((p, i) => i === parts.length - 1 || ja.test(p)).join('\n\n')
+}
+
 /** 道具の呼び出しを、会話に出す 1 行にする */
 function summarize(name: string, input: any): string {
   const path = (p: string | undefined) => (p ? p.replace(repoRoot + '/', '').replace(PRIVATE + '/', '') : '')
@@ -155,6 +162,8 @@ export function startRun(opts: RunOptions): Run {
   let lastOutput = Date.now()
   const started = Date.now()
   let text = ''
+  /** 道具をはさむごとに区切った返し。会話に残す返事を選ぶのに使う */
+  const segments: string[] = ['']
   let buf = ''
   let err = ''
   const done = new Promise<void>((resolve) => {
@@ -196,17 +205,20 @@ export function startRun(opts: RunOptions): Run {
         }
         if (m.type === 'stream_event' && m.event?.type === 'content_block_delta' && m.event.delta?.type === 'text_delta') {
           text += m.event.delta.text
+          segments[segments.length - 1] += m.event.delta.text
           onEvent({ type: 'delta', text: m.event.delta.text })
         } else if (m.type === 'stream_event' && m.event?.type === 'message_start' && text && !text.endsWith('\n\n')) {
           // 道具を使ったあとの次の返事は、段落を分けて続ける
           text += '\n\n'
+          segments.push('')
           onEvent({ type: 'delta', text: '\n\n' })
         } else if (m.type === 'assistant') {
           for (const c of m.message?.content ?? []) if (c.type === 'tool_use') onEvent({ type: 'tool', name: c.name, summary: summarize(c.name, c.input) })
         } else if (m.type === 'result') {
           if (m.is_error || m.subtype !== 'success') finish({ type: 'failed', message: String(m.result ?? m.subtype ?? 'Claude の実行が失敗しました'), stopped })
-          // 残すのは、流した文の全部。result は最後の道具のあとの文だけなので、道具を使う前に書いた問いが、返事が終わると画面から消えていた (2026-12)
-          else finish({ type: 'done', text: text.trim() || String(m.result ?? '').trim(), costUsd: Number(m.total_cost_usd ?? 0), sessionId: m.session_id ?? session })
+          // 残すのは、流した文から途中経過を除いたもの。result は最後の道具のあとの文だけなので、道具を使う前に書いた問いが消えていた。
+          // 一方、全部を残すと英語の途中経過 (「Next I'll …」) が返事の頭に残った (2026-12)
+          else finish({ type: 'done', text: replyOf(segments) || String(m.result ?? '').trim(), costUsd: Number(m.total_cost_usd ?? 0), sessionId: m.session_id ?? session })
         }
       }
     })

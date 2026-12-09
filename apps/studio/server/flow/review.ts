@@ -117,7 +117,7 @@ type Plan = { ask: () => Asking; read: (answer: any) => Pick<Review, 'findings' 
 /** 発表の段で、話者がこの作品で話したこと。確かめ済みの事実と決めたことなので、レビュー役に蒸し返させない (2026-12 に、渡さずに頼んだ Fable が決めたことを危ないと指摘した) */
 const settledText = (work: Work, step: Step) =>
   step === 'plot' || step === 'draft' || step === 'storyboard' || step === 'slides' || step === 'present'
-    ? `\n# 話者がこの作品で話したこと (確かめ済みの事実と、決めたこと。ここで決めたことは指摘しない)\n${readMaterial(work.id)}`
+    ? `\n# 話者がこの作品で話したこと (確かめ済みの事実と、決めたこと。ここで決めたことは指摘しない)\n${readMaterial(work.id)}${webText(work, WEB_BUDGET) ? `\n\n# 話者が貼った URL から取ったページ (ここにある事実は出どころとして使ってよい)\n${webText(work, WEB_BUDGET)}` : ''}`
     : ''
 
 function planOf(work: Work, by: Reviewer, target: string): Plan {

@@ -282,6 +282,12 @@ export function takenText(review: Review, ids: string[]): string {
   return `レビューの指摘のうち、話者が採ったものを直して。採らなかった指摘と、ここに無い所は直さない。「直す案」は例なので、そのまま貼らなくてよい。\n\n${list.map((f, i) => `${i + 1}. ${[f.where, f.rule].filter(Boolean).join(' / ')}${f.quote ? `\n   - 箇所:「${f.quote}」` : ''}\n   - 指摘: ${f.problem}${f.fix ? `\n   - 直す案: ${f.fix}` : ''}`).join('\n')}`
 }
 
+/** 原案の ng に「」で写した話者の言い方のうち、本文にあるもの。書かないと言った話が言い方を変えずに残るのは、文の決まりだけでは防げなかった */
+export function ngWords(work: Work, text: string): string[] {
+  const words = ngOf(work.decided.genan).flatMap((x) => [...x.matchAll(/「([^」]{2,})」/g)].map((m) => m[1]))
+  return [...new Set(words)].filter((w) => text.includes(w))
+}
+
 /** 本文の数字のうち、話した記録とプロットに無いもの。lint と並べて、いつも出す */
 export function unknownNumbers(work: Work, text: string): string[] {
   const norm = (s: string) => s.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/(\d),(?=\d{3})/g, '$1')

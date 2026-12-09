@@ -41,7 +41,7 @@ const { readWork, readChat, readProposals, appendRun, workFile, updateWork, writ
 const { TABLE, STATES, EVENTS, refusal, stateOf } = await import('../shared/flow.ts')
 const { readDesign, addPrevent, editPrevent } = await import('../server/store/design.ts')
 const { saveSeries } = await import('../server/store/series.ts')
-const { unknownNumbers } = await import('../server/flow/review.ts')
+const { ngWords, unknownNumbers } = await import('../server/flow/review.ts')
 const { createWork, appendMaterial, readReview, writeReview } = await import('../server/store/works.ts')
 const { PRIVATE } = await import('../server/infra/config.ts')
 
@@ -355,6 +355,12 @@ test('話した記録とプロットに無い数字を、原稿の段落に出�
   const w = createWork('note')
   appendMaterial(w.id, 'plot', '重さは２４０gで、1,000円だった。https://example.com/999')
   assert.deepEqual(unknownNumbers(w, '240gの台を 1000円で買い、30分使った。![図](assets/20260101.png)'), ['30'])
+})
+
+test('原案の ng に「」で写した言い方が本文にあれば出す', () => {
+  const w = createWork('note')
+  w.decided.genan = { view: 'x', stories: [], ng: ['前半のリニューアルの結果 (「使われなかった機能」「寿命が半年」)', '同僚の実名'] }
+  assert.deepEqual(ngWords(w, '使われなかった機能を作った。同僚の実名は出さない'), ['使われなかった機能'])
 })
 
 test('予告編は本編から作り、4 つと文がそろわないと流せない。公開した本編に予告編が無ければ、やることに出す', async () => {

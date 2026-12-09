@@ -21,7 +21,7 @@ import { assetsDirOf, noteDir, talkDirOf } from '../store/places.ts'
 import { appendChat, appendMaterial, appendRun, closeReview, readRuns, costOf, createWork, filesDir, genanMaterialFile, isWork, listWorkIds, madeDir, readMaterial, readChat, readProposals, readQueue, readReview, readWork, updateWork, workDir, workFile, writeProposals, writeReview } from '../store/works.ts'
 import { Conductor, type Job, type Kept } from './conductor.ts'
 import { advanceOf, askOf, choresOf, isOut, today, turnOf } from './steps.ts'
-import { REVIEWERS_OF, startReview, takenText, unknownNumbers } from './review.ts'
+import { REVIEWERS_OF, ngWords, startReview, takenText, unknownNumbers } from './review.ts'
 import { hasBrowser, theSite } from '../infra/site.ts'
 import { MAX_PAGES, fetchPage, urlsIn, type Fetched } from '../infra/web.ts'
 
@@ -115,6 +115,7 @@ export class Studio {
     if (note && work.from && work.step === 'draft' && !work.revising) {
       // 記録に無い数字は、lint と並べていつも出す。AI に頼まなくても分かることなので
       for (const b of note.blocks) for (const n of unknownNumbers(work, b.text)) note.findings.push({ rule: 'unknown-number', level: 'warn', message: `「${n}」は、話した記録とプロットに見つかりません`, n: b.n })
+      for (const b of note.blocks) for (const w of ngWords(work, b.text)) note.findings.push({ rule: 'ng', level: 'error', message: `「${w}」は、原案で外に出さないと決めた話です`, n: b.n })
     }
     if (!work.title) work.title = (work.kind === 'note' ? note?.title?.replace(/^無題$/, '') : work.kind === 'talk' ? talkTitle(work) : '') || provisionalTitle(work)
     const parent = work.from && isWork(work.from) ? readWork(work.from).work : null

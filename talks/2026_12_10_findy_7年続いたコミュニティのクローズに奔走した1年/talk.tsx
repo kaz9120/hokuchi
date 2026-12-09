@@ -1,6 +1,6 @@
 // ファインディ感謝祭2026 (2026-12-10) の 5 分の発表。
 // LINE Developer Community の構造図とイベントの写真を world に置き、シーンをまたいで組み上げ・切る。
-// public は話者が見た目を認めてから true にする
+// public は studio の「サイトに出す」で true になる
 import { defineTalk } from '@hokuchi/stage'
 import { hokuchi } from '@hokuchi/stage/themes/hokuchi'
 import cover from './scenes/cover'
@@ -20,7 +20,7 @@ export default defineTalk({
   event: { name: 'ファインディ感謝祭2026', title: '今年がんばっていること発表会', url: 'https://findy.connpass.com/event/412829/' },
   speaker: '山本 一将',
   affiliation: 'MOSH株式会社',
-  public: false,
+  public: true,
   theme: hokuchi,
   world: Structure,
   cut: 'fade',

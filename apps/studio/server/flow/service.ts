@@ -8,7 +8,7 @@ import YAML from 'yaml'
 import { refusal, REVIEWERS, stateOf, type Event, type Reviewer, type State } from '../../shared/flow.ts'
 import type { Anchor, Card, FileChange, Genan, HomeView, Kind, Neta, Plot, Prevent, Proposals, SeriesView, ShelfItem, Step, Trailer, Undelivered, Work, WorkView } from '../../shared/types.ts'
 import { KIND_LABEL, STEPS, STEP_LABEL } from '../../shared/types.ts'
-import { NOTES_CLI, PRIVATE, SITE_BUILD, WRANGLER, gitRoot, places, repoRoot } from '../infra/config.ts'
+import { NOTES_CLI, PRIVATE, SITE_BUILD, SLIDES_URL, WRANGLER, gitRoot, places, repoRoot } from '../infra/config.ts'
 import { conflict, invalid } from '../infra/errors.ts'
 import { readText, writeText, yamlText } from '../infra/files.ts'
 import { draftFile, editBlock, ensureDraft, noteView, parseDraft, renameDraft, reviseFromArchive, setMeta } from '../media/notes.ts'
@@ -916,6 +916,13 @@ export class Studio {
   deploy(id: string, accept: boolean) {
     const { work } = readWork(id)
     if (work.kind !== 'talk' || work.decided.scope !== 'public') throw invalid('サイトに出せるのは公開の発表だけです')
+    // サイトの組み立ては talk.tsx が public: true のトークだけを載せる。false のままだと、ほかのトークだけを出して「出した」と記録してしまう (2026-12 に起きた)。
+    // 「サイトに出す」を押したことを、載せてよいという話者の判断とみなして書き換える
+    const dir = talkDirOf(work)
+    const tsx = dir && join(dir, 'talk.tsx')
+    const src = tsx && readText(tsx)
+    if (!tsx || !src) throw invalid('トークの talk.tsx が見つかりません')
+    if (/public:\s*false/.test(src)) writeFileSync(tsx, src.replace(/public:\s*false/, 'public: true'))
     return this.serverJob(id, 'サイトを組み立てています', async () => {
       try {
         await run('node', [SITE_BUILD, ...(accept ? ['--accept'] : [])], { cwd: repoRoot, maxBuffer: 50 << 20, timeout: 30 * 60_000 })
@@ -938,6 +945,12 @@ export class Studio {
           throw new Error('Cloudflare へのログインが切れています。ターミナルで、リポジトリの apps/slides に移って `bunx wrangler login` を実行し、ブラウザで許可してから「もう一度出す」を押してください。サイトは組み立て済みです')
         throw new Error(out.split('\n').slice(-8).join('\n') || e.message)
       }
+      // 出せたかは、公開の URL が開けるかで確かめる。開けなければ「出した」と記録しない
+      // URL はフォルダ名の日付とタグから作る (2026_12_10_findy_演題 → 2026-12-10-findy)
+      const slug = basename(dir).split('_').slice(0, 4).join('-')
+      const url = `${SLIDES_URL}/${slug}/`
+      const ok = await fetch(url, { cache: 'no-store' }).then((r) => r.ok, () => false)
+      if (!ok) throw new Error(`デプロイは終わりましたが、${url} が開けません。talk.tsx の public と、サイトの組み立ての記録を確かめてください`)
       updateWork(id, (w) => {
         w.deployBlocked = 0
         w.reworking = false

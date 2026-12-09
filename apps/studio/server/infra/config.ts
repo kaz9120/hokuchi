@@ -17,6 +17,8 @@ export const gitRoot = process.env.HOKUCHI_GIT_ROOT ?? repoRoot
 export const SITE_BUILD = process.env.HOKUCHI_SITE_BUILD ?? 'apps/slides/build.mjs'
 /** サイトを公開するコマンド。試すときは偽物に差し替え、本物の公開をしない */
 export const WRANGLER = process.env.HOKUCHI_WRANGLER ? [process.env.HOKUCHI_WRANGLER] : ['bunx', 'wrangler']
+/** 公開したサイトの URL。出せたかを確かめるのに開く。テストでは手元の偽物に差し替える */
+export const SLIDES_URL = process.env.HOKUCHI_SLIDES_URL ?? 'https://slides.y-kaz.com'
 /** note の CLI (sync)。テストでは偽物に差し替える */
 export const NOTES_CLI = process.env.HOKUCHI_NOTES_CLI ?? 'tools/notes/cli.mjs'
 /** claude の実行ファイル。テストでは偽物に差し替える */

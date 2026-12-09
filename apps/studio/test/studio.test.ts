@@ -19,6 +19,11 @@ process.env.HOKUCHI_STALL_LIMIT_MS = '3000'
 process.env.HOKUCHI_SITE_BUILD = join(import.meta.dirname, 'fake-build.mjs')
 process.env.HOKUCHI_WRANGLER = join(import.meta.dirname, 'fake-wrangler.mjs')
 process.env.FAKE_WRANGLER_LOG = join(root, 'wrangler.log')
+// 出したあとに開く公開の URL。どの道でも 200 を返す
+const slides = (await import('node:http')).createServer((_, res) => res.end('ok')).listen(0)
+await new Promise((r) => slides.once('listening', r))
+process.env.HOKUCHI_SLIDES_URL = `http://127.0.0.1:${(slides.address() as { port: number }).port}`
+slides.unref()
 process.env.HOKUCHI_NOTES_CLI = join(import.meta.dirname, 'fake-sync.mjs')
 process.env.HOKUCHI_AGY_BIN = join(import.meta.dirname, 'fake-agy.mjs')
 process.env.HOKUCHI_DESIGN = join(root, 'design')
@@ -642,8 +647,10 @@ test('サイトに出した発表を手直しすると、出したあとでも�
 })
 
 test('サイトに出すと、見た目が変わったら止まって件数を残し、「この変化で出す」で受け入れて公開する', async () => {
-  const { id } = await talkAt('present', 'public')
+  const { id, dir } = await talkAt('present', 'public')
   updateWork(id, (w) => (w.presented = { at: '2026-12-01' }))
+  // public: false のままだと、サイトの組み立てに載らずに「出した」になっていた
+  writeFileSync(join(root, 'talks', dir, 'talk.tsx'), 'export default { public: false }\n')
   const wait = async (ok: () => boolean) => {
     const end = Date.now() + 8000
     while (!ok() && Date.now() < end) await new Promise((r) => setTimeout(r, 50))
@@ -658,6 +665,7 @@ test('サイトに出すと、見た目が変わったら止まって件数を�
   assert.equal(readWork(id).work.shipped?.by, 'site')
   assert.equal(readWork(id).work.deployBlocked, 0)
   assert.equal(readFileSync(join(root, 'wrangler.log'), 'utf8').trim(), 'deploy')
+  assert.match(readFileSync(join(root, 'talks', dir, 'talk.tsx'), 'utf8'), /public: true/)
 })
 
 test('公開した記事に追記すると、アーカイブを原稿の置き場に写して原稿のステップに戻る', async () => {

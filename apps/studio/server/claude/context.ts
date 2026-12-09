@@ -236,6 +236,8 @@ ${rules(step)}
 - 返事は短く、結論から書く。話者に聞きたいことは番号付きで、1 つずつ答えられる形にする
 - 書けるのは作品の置き場だけ。デプロイ・コミット・push・削除はできない (話者が画面で押したときに studio が行う)
 - 動かせるコマンドは次の形だけ。作業場所 (リポジトリのルート) から、cd や && でつながずに、この形のまま動かす: \`node tools/notes/cli.mjs lint <名前>\`・\`bun run check <発表のフォルダの絶対パス> --motion\`・\`node .claude/skills/crafting-presentation/scripts/wave.mjs <絵コンテ>\`・\`node .claude/skills/crafting-presentation/scripts/rehearse.mjs <発表のフォルダの絶対パス>\`・\`bun run typecheck\`・\`bun run eyecatch ...\`。読むだけなら Read・Glob・Grep を使う
+- Fable や Gemini に見てもらうのは、話者が画面の「見てもらう」から頼むとき。studio が確かめ済みの事実と決まった値を揃えて渡す。会話で頼まれても、自分でサブエージェントにレビューさせず、「見てもらう」を案内する
+- 話者が貼った URL は、studio がブラウザで開いて作品のフォルダ (files/…-web1.md) に本文を残し、頼みにそのパスを書く。WebFetch で取り直さず、そのファイルを読む
 - studio 自身のコード (apps/studio) は読まなくてよい。この節に書いたことが、studio との約束のすべて
 - 発表で packages/stage/src/kit/ や parts/ の部品を足す・直す必要があるときは、書かずに返事でその旨を伝え、ask に「部品を直すのを許すか決める」と書く
 
@@ -259,7 +261,8 @@ const SHAPES: Record<Step | 'shipped', string> = {
     - text: いつ、何をして、どうなったか
       from: 話した記録の日時か、そこにある言葉
   conflicts: [時期によって食い違う話。無ければ書かない]
-asks: [まだ無い話を、話者に聞く問い。3 つまで]
+  ng: [外に出してはいけない範囲。会社・他人が関わる題材で、話者に聞いて書く。無ければ書かない]
+asks: [見方が立たないとき・出来事の間の理由が無いときだけ、話者に聞く問い。3 つまで。無ければ書かない]
 `,
   plot: `plots:                       # 3 つまで。1 つずつ届けたい人か問いが違う
   - reader: {who: 届けたい人の、いまの状況, knows: すでに知っていること, stuck: いま引っかかっていること}
@@ -268,8 +271,11 @@ asks: [まだ無い話を、話者に聞く問い。3 つまで]
     move: {before: 前はこうだった, event: これがあった, after: それからこうした}
     ending: 終わり
     path: [通り道。3 つまで]
-    weight: 重さを 1 行 (例: 軽い記事。使っている道具を紹介するくらい)
-    put: [置く背景・リンク・画像 (assets/ の名前と、写っているもの)]
+    weight: 型・長さ・温度を話者の言葉で 1 行 (例: 写真 4 枚のゆるい体験メモ。1000 字まで。大げさな学びにしない)
+    put: [置く背景・リンク・画像 (assets/ の名前と、写っているもの)。要る画像は「要る: 〜の画面」]
+    flow: [発表だけ。持ち時間での流れ。5 行まで。1 行に出来事 1 つと秒数]
+    need: [発表だけ。画面に要る実物と、手元にあるか・公開してよいか]
+    out: [入れない話]
     from: 問いの元になった支える話
 picked: {plot: 0}
 asks: [1 つも条件を満たさないときに、話者に聞く問い]
@@ -282,14 +288,20 @@ talkDir: 2027_01_08_タグ_演題   # 発表だけ
 picked: {trailer: 0}
 `,
   deliver: '',
-  draft: '',
+  draft: `plotFix:                     # 問い・終わり・流れが変わるときだけ。決まったプロットを直した全体を書く。話者が押すと差し替わる
+  question: …
+  (ほかの欄は、決まったプロットと同じ形)
+`,
   publish: `title: [{text: …, note: …}]
 tags: [エンジニア, …]
 slug: [{text: voice-input-again, note: …}]
 motif: [{text: …, note: …}]  # 見出し画像のモチーフ
 picked: {title: 0, slug: 0}
 `,
-  storyboard: '',
+  storyboard: `plotFix:                     # 問い・終わり・流れが変わるときだけ。決まったプロットを直した全体を書く。話者が押すと差し替わる
+  question: …
+  (ほかの欄は、決まったプロットと同じ形)
+`,
   slides: '',
   present: '',
   shipped: `back: [公開した本編にあって、原案に無い話]

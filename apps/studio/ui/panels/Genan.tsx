@@ -37,6 +37,15 @@ export function GenanPanel({ ctx }: { ctx: WorkCtx }) {
       ) : (
         <Edit ctx={ctx} g={g} set={set} />
       )}
+      {g.ng?.length ? (
+        <Section title="外に出さない範囲" hint="プロット・絵コンテ・スライドと、見てもらうときにも渡ります">
+          <ul className="list-disc pl-5 text-fg">
+            {g.ng.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
       {g.conflicts?.length ? (
         <Section title="食い違う話" hint="どちらが正しいか、どう変わったかを話すと、まとまります">
           <ul className="list-disc pl-5 text-fg">

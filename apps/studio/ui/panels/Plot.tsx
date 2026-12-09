@@ -62,7 +62,7 @@ export function PlotPanel({ ctx }: { ctx: WorkCtx }) {
         <Conditions />
       </Section>
       <Asks ctx={ctx} title={plots.length ? 'まだ無い話' : '問いを立てるのに足りない話'} />
-      {plot && <PlotForm plot={plot} set={setPlot} />}
+      {plot && <PlotForm plot={plot} set={setPlot} talk={work.kind === 'talk'} />}
       {talk && (
         <Section title="場">
           <div className="grid gap-3 md:grid-cols-2">
@@ -115,7 +115,13 @@ function Conditions() {
   )
 }
 
-function PlotForm({ plot: p, set }: { plot: Plot; set: (p: Plot) => void }) {
+function PlotForm({ plot: p, set, talk }: { plot: Plot; set: (p: Plot) => void; talk: boolean }) {
+  const lines = (k: 'flow' | 'need' | 'out', label: string, rows = 3) => (
+    <Field>
+      <FieldLabel>{label}</FieldLabel>
+      <Textarea rows={rows} value={(p[k] ?? []).join('\n')} onChange={(e) => set({ ...p, [k]: e.target.value.split('\n') })} />
+    </Field>
+  )
   const move = (k: keyof Plot['move'], label: string) => (
     <label className="grid items-start gap-2 text-sm text-fg-muted md:grid-cols-[6rem_1fr]">
       <span className="md:pt-2">{label}</span>
@@ -162,8 +168,11 @@ function PlotForm({ plot: p, set }: { plot: Plot; set: (p: Plot) => void }) {
       </Field>
       <Field>
         <FieldLabel>重さ</FieldLabel>
-        <Input value={p.weight ?? ''} onChange={(e) => set({ ...p, weight: e.target.value })} placeholder="軽い記事。使っている道具を紹介するくらい" />
+        <Input value={p.weight ?? ''} onChange={(e) => set({ ...p, weight: e.target.value })} placeholder="写真 4 枚のゆるい体験メモ。1000 字まで。大げさな学びにしない" />
       </Field>
+      {talk && lines('flow', '持ち時間での流れ（1行に出来事1つと秒数。5行まで）', 5)}
+      {talk && lines('need', '画面に要る実物（写真・画面・QR。手元にあるか、公開してよいか）')}
+      {lines('out', '入れない話（1行に1つ）', 2)}
     </Section>
   )
 }

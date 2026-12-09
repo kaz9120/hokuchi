@@ -13,12 +13,14 @@ import { designText } from '../store/design.ts'
 import { talkDirOf } from '../store/places.ts'
 import { readGenanMaterial, readMaterial, readProposals } from '../store/works.ts'
 
-/** ステップごとに頼めるレビュー役。スライドの見た目は話者の目で見る */
+/** ステップごとに頼めるレビュー役。スライドの見た目は話者の目で見る。スライドと出す前の段は、画面の言葉と話すこと (絵コンテ) を見てもらう */
 export const REVIEWERS_OF: Partial<Record<Step, Reviewer[]>> = {
   genan: ['facts', 'fable', 'gemini'],
   plot: ['blind', 'fable'],
   draft: ['facts', 'blind', 'fable', 'gemini'],
   storyboard: ['facts', 'blind', 'fable', 'gemini'],
+  slides: ['facts', 'fable', 'gemini'],
+  present: ['facts', 'fable', 'gemini'],
   trailer: ['blind', 'fable', 'gemini'],
 }
 
@@ -35,7 +37,9 @@ export function targetOf(work: Work, p: Proposals = readProposals(work.id).propo
       const { meta, body } = parseDraft((work.note?.slug && readText(draftFile(work.note.slug))) || '')
       return body.trim() ? `題: ${meta.title ?? ''}\n\n${body.trim()}` : ''
     }
-    case 'storyboard': {
+    case 'storyboard':
+    case 'slides':
+    case 'present': {
       const dir = talkDirOf(work)
       return (dir && readText(boardFile(dir))) || ''
     }
@@ -84,8 +88,15 @@ const plotText = (p?: Plot) => (p ? `\n# プロット (この本編の設計)\n$
 
 type Plan = { ask: () => Asking; read: (answer: any) => Pick<Review, 'findings' | 'note'> }
 
+/** 発表の段で、話者がこの作品で話したこと。確かめ済みの事実と決めたことなので、レビュー役に蒸し返させない (2026-12 に、渡さずに頼んだ Fable が決めたことを危ないと指摘した) */
+const settledText = (work: Work, step: Step) =>
+  step === 'storyboard' || step === 'slides' || step === 'present'
+    ? `\n# 話者がこの作品で話したこと (確かめ済みの事実と、決めたこと。ここで決めたことは指摘しない)\n${readMaterial(work.id)}`
+    : ''
+
 function planOf(work: Work, by: Reviewer, target: string): Plan {
   const step = work.step
+  const talkStep = step === 'storyboard' || step === 'slides' || step === 'present'
   const what = NAME[step]
   const plot = work.decided.plot
   const normal = (answer: any) => {
@@ -113,13 +124,13 @@ ${target}`
   }
   if (by === 'blind') return blindPlan(work, target)
   if (by === 'fable') {
-    const prompt = `次の「${what}」を、下の${step === 'draft' || step === 'storyboard' ? '「防ぎたいこと」' : '定義と「防ぎたいこと」'}に照らして、崩しにいってください。
+    const prompt = `次の「${what}」を、下の${step === 'draft' || talkStep ? '「防ぎたいこと」' : '定義と「防ぎたいこと」'}に照らして、崩しにいってください。${talkStep ? '原案の ng (外に出さない範囲) に触れている所も挙げます。' : ''}
 ${step === 'plot' ? '問いは、5 つの条件を 1 つずつ確かめます。条件 4 は、書き手を別の人に替えた文を実際に作ってみて、同じ答えになるかで見ます。条件 5 は、その問いが人数を増やすために前提を下げていないかも見ます。\n' : ''}「見つけ方」のとおりに確かめ、外れている所だけを挙げてください。好みや、もっと良くする案は挙げません。点数と順位は付けません。案が複数あっても、どれが良いかは書きません。
 
 ${RETURN}
 
 ${rulesOf(step)}
-${work.decided.genan ? `\n# 原案\n${yamlText(work.decided.genan)}` : ''}${step === 'draft' || step === 'storyboard' || step === 'trailer' ? plotText(plot) : ''}
+${work.decided.genan ? `\n# 原案\n${yamlText(work.decided.genan)}` : ''}${step === 'draft' || talkStep || step === 'trailer' ? plotText(plot) : ''}${settledText(work, step)}
 
 # ${what}
 ${target}`
@@ -141,11 +152,11 @@ ${RETURN}
 ${target}`
     return { ask: () => askGemini(prompt, GEMINI_THINK, 'Gemini'), read: normal }
   }
-  const prompt = `あなたは日本語の編集者です。次の「${what}」は、話者の名前で${step === 'trailer' ? ' X などに' : step === 'storyboard' ? '話す発表の台本と画面の言葉として' : ' note に'}出ます。
+  const prompt = `あなたは日本語の編集者です。次の「${what}」は、話者の名前で${step === 'trailer' ? ' X などに' : talkStep ? '話す発表の台本と画面の言葉として' : ' note に'}出ます。
 
 挙げるのは次の 2 つだけです。
 1. 日本人が普段書かない言い回し (AI らしい言い方、直訳、大げさな言葉)
-2. 2 回読まないと分からない文${step === 'storyboard' ? '。話すこと (> の行) は、耳で 1 回聞いて分からない文' : ''}
+2. 2 回読まないと分からない文${talkStep ? '。話すこと (> の行) は、耳で 1 回聞いて分からない文' : ''}
 
 事実・数字・固有名詞・言い切りの強さは変えません。fix には、その文を書き直した文をそのまま書きます。
 

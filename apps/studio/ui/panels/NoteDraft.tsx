@@ -8,6 +8,7 @@ import { api, fileUrl } from '../lib/api'
 import type { WorkCtx } from '../pages/Work'
 import { Advance, Frame, PointButton, Section } from './common'
 import { PlotCard } from './PlotCard'
+import { PlotFix } from './PlotFix'
 
 export function NoteDraft({ ctx }: { ctx: WorkCtx }) {
   const note = ctx.view.note
@@ -21,6 +22,7 @@ export function NoteDraft({ ctx }: { ctx: WorkCtx }) {
       footer={<Advance ctx={ctx} action="to-publish" label={ctx.view.revising ? '追記を公開する' : '公開の準備へ'} disabled={!note.blocks.length} hint={note.blocks.length ? `${note.total}字${errors ? `・lint の指摘 ${errors}件` : ''}` : undefined} />}
     >
       {ctx.view.work.decided.plot && <PlotCard plot={ctx.view.work.decided.plot} />}
+      <PlotFix ctx={ctx} />
       <Section title="本文" hint={note.blocks.length ? '段落を押すと直せます' : ctx.locked ? 'Claude が書いています。書けた段落から出ます' : 'まだ原稿はありません'}>
         <ol className="flex flex-col">
           {note.blocks.map((b) => (

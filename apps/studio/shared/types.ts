@@ -40,7 +40,13 @@ export type Option = { text: string; note?: string }
 /** 支える話。from は話した記録のどこから取ったか */
 export type Story = { text: string; from?: string }
 /** 原案。言葉の定義は design/words.yaml */
-export type Genan = { view: string; stories: Story[]; conflicts?: string[] }
+export type Genan = {
+  view: string
+  stories: Story[]
+  conflicts?: string[]
+  /** 外に出してはいけない範囲 (社名・人名・日付・社内のやり取り)。プロット・絵コンテ・スライド・レビュー役にも渡る */
+  ng?: string[]
+}
 /** 1 本で答える問いと、答えまでの道筋 */
 export type Plot = {
   reader: { who: string; knows?: string; stuck?: string }
@@ -55,6 +61,12 @@ export type Plot = {
   put?: string[]
   /** 元になった支える話 */
   from?: string
+  /** 発表だけ。持ち時間での流れ (5 行まで。1 行に出来事 1 つと秒数)。絵コンテはこれを最終の姿として書く */
+  flow?: string[]
+  /** 発表だけ。画面に要る実物 (写真・画面・QR の行き先) と、手元にあるか・公開してよいか */
+  need?: string[]
+  /** 入れない話。合意しておくと、後の段で話が増えない */
+  out?: string[]
 }
 export type TrailerForm = 'x' | 'note' | 'video'
 export const FORM_LABEL: Record<TrailerForm, string> = { x: 'X の投稿', note: '告知の記事', video: 'ショート動画' }
@@ -107,6 +119,8 @@ export type Proposals = {
   motif?: Option[]
   title?: Option[]
   tags?: string[]
+  /** 後の段 (絵コンテ・原稿) で、問いや流れが変わったときのプロットの直し案。話者が押すと決まったプロットが差し替わる */
+  plotFix?: Plot | null
   /** 公開した本編で足した話のうち、原案に無いもの */
   back?: string[]
   /** 話者の直しから見つけた、新しい「防ぎたいこと」の案 (1 つまで) */

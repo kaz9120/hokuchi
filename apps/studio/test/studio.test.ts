@@ -789,3 +789,32 @@ test('「原案に戻す」は決まった原案にそのまま足し、原案�
   assert.equal(studio.view(src).live.state, 'idle', 'Claude は動かない')
   assert.notEqual(studio.view(src).turn, 'you')
 })
+
+test('後の段で出たプロットの直し案は、話者が押したときだけ決まったプロットを差し替え、続きを頼む', async () => {
+  const { id } = await talkAt('storyboard', 'public')
+  updateWork(id, (w) => (w.decided.plot = { reader: { who: '人' }, question: '前の問い', opening: 'a', move: { before: 'b', event: 'c', after: 'd' }, ending: 'e' }))
+  const fix = { reader: { who: '人' }, question: '新しい問い', opening: 'a', move: { before: 'b', event: 'c', after: 'd' }, ending: 'e', flow: ['始まり (30 秒)'] }
+  writeProposals(id, (p) => (p.plotFix = fix))
+  assert.equal(readWork(id).work.decided.plot?.question, '前の問い', '直し案を書いただけでは変わらない')
+  await studio.press(id, 'revise-plot')
+  assert.equal(readWork(id).work.decided.plot?.question, '新しい問い')
+  assert.equal(readProposals(id).proposals.plotFix ?? null, null)
+  await idle(id)
+  writeProposals(id, (p) => (p.plotFix = { ...fix, question: '見送る問い' }))
+  await studio.press(id, 'skip-plot-fix')
+  assert.equal(readWork(id).work.decided.plot?.question, '新しい問い')
+})
+
+test('スライドの段でも見てもらえる。Fable には、話者がこの作品で話したことを渡して蒸し返させない', async () => {
+  const { id, dir } = await talkAt('slides', 'public')
+  writeFileSync(join(root, 'talks', dir, 'storyboard.md'), '# 試す\n\n## 章\n\n### シーン\n\n> 話すこと\n')
+  studio.say(id, { text: '発表より前に知っていたことは、言ってよい' })
+  await idle(id)
+  const before = readFileSync(log, 'utf8').trim().split('\n').length
+  await studio.press(id, 'review', { by: 'fable' })
+  await idle(id)
+  const call = readFileSync(log, 'utf8').trim().split('\n').slice(before).map((l) => JSON.parse(l)).find((c) => c.stdin)
+  assert.ok(call, 'Fable を呼んだ')
+  assert.ok(call.stdin.includes('発表より前に知っていたことは、言ってよい'))
+  assert.ok(call.stdin.includes('話すこと'))
+})

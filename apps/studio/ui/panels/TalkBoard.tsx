@@ -10,6 +10,7 @@ import { api } from '../lib/api'
 import type { WorkCtx } from '../pages/Work'
 import { Advance, Frame, PointButton, Section, LinkButton } from './common'
 import { PlotCard } from './PlotCard'
+import { PlotFix } from './PlotFix'
 import { useLoad } from '../lib/api'
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
@@ -29,6 +30,7 @@ export function TalkBoard({ ctx }: { ctx: WorkCtx }) {
   return (
     <Frame ctx={ctx} title={stepLabelOf(step, w.decided.scope)} lead={w.decided.plot ? undefined : w.decided.core} footer={footer}>
       {w.decided.plot && step !== 'present' && <PlotCard plot={w.decided.plot} />}
+      <PlotFix ctx={ctx} />
       {/* 組み立てが見た目の差で止まったら、確かめる画像を本文の先頭に出す (下の帯に入れると本文を覆う) */}
       {step === 'present' && w.decided.scope === 'public' && w.deployBlocked ? <SiteDiff count={w.deployBlocked} /> : null}
       {talk?.stageUrl && (

@@ -607,6 +607,21 @@ export class Studio {
         this.notify('home')
         return
       }
+      case 'revise-plot':
+      case 'skip-plot-fix': {
+        const fix = readProposals(id).proposals.plotFix
+        if (!fix) throw invalid('プロットの直し案がありません')
+        writeProposals(id, (p) => delete p.plotFix)
+        if (action === 'skip-plot-fix') {
+          appendChat(id, { role: 'system', text: 'プロットは直しませんでした', tone: 'info' })
+          this.notify(id)
+          return
+        }
+        // 決まったプロットは話者が押したときだけ書く。後の段で問いや流れが変わったまま進むと、最後に「問いのずれ」として戻ってくるため
+        updateWork(id, (w) => (w.decided.plot = fix))
+        appendChat(id, { role: 'system', text: `プロットを直しました: ${fix.question}`, tone: 'step' })
+        return this.conductor.ask(id, { prompt: 'プロットを直し案のとおりに直した。直したプロットに合わせて続けて', step: work.step })
+      }
       case 'take-back':
       case 'skip-back': {
         const item = readProposals(id).proposals.back?.[Number(payload.index)]
@@ -1063,6 +1078,8 @@ export function refuseAction(w: Work, action: string, busy: boolean, p: Proposal
     'set-series': () => w.kind === 'genan',
     'no-trailer': () => note || talk,
     posted: () => w.kind === 'trailer' && w.step === 'deliver' && !w.shipped,
+    'revise-plot': () => !!p.plotFix && !shipped && !!w.decided.plot,
+    'skip-plot-fix': () => !!p.plotFix,
     'take-back': () => !!p.back?.length && !!w.from,
     'skip-back': () => !!p.back?.length,
     'add-prevent': () => true,

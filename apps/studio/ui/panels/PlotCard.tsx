@@ -9,6 +9,9 @@ export function PlotCard({ plot: p }: { plot: Plot }) {
     ['終わり', p.ending],
     ['通り道', p.path?.join(' / ')],
     ['重さ', p.weight],
+    ['流れ', p.flow?.filter(Boolean).join(' / ')],
+    ['要る実物', p.need?.filter(Boolean).join(' / ')],
+    ['入れない話', p.out?.filter(Boolean).join(' / ')],
   ]
   return (
     <details className="rounded-lg border border-line-subtle bg-surface-raised px-4 py-3">

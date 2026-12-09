@@ -823,7 +823,7 @@ test('返事は、道具を使う前に書いた段も含めて会話に残す (
   const id = studio.start('話す #二段')
   await idle(id)
   const reply = readChat(id).filter((c) => c.role === 'claude').at(-1)!.text
-  assert.ok(reply.includes('候補を書きました。') && reply.includes('最後の段。'), reply)
+  assert.ok(reply.includes('1. 先に書いた問いです') && reply.includes('最後の段。'), reply)
 })
 
 test('プロットの直し案が欄を省いたら、その欄は元のまま残す。空の問いは省いたものとして扱う', async () => {
@@ -890,8 +890,8 @@ test('プロットの直し案で、届けたい人や動くところが文で�
   assert.deepEqual(next.move, { before: 'b', event: 'c', after: 'd' })
 })
 
-test('返事に残すのは日本語の段と最後の段。英語の途中経過は落とす', async () => {
+test('返事に残すのは、問いを含む前の返しと最後の返し。途中経過は落とす', async () => {
   const { replyOf } = await import('../server/claude/runner.ts')
-  assert.equal(replyOf(['Answers are in. Moving on.', "Fine, I'll edit.", '1. 問いです', '絵コンテを直しました。\n\nhttps://example.com/a\n\n`bun run check`']), '1. 問いです\n\n絵コンテを直しました。\n\nhttps://example.com/a\n\n`bun run check`')
+  assert.equal(replyOf(['Answers are in. Moving on.', '表紙を先に作ります。', '1. 問いです', 'どちらにしますか？', '絵コンテを直しました。\n\nhttps://example.com/a\n\n`bun run check`']), '1. 問いです\n\nどちらにしますか？\n\n絵コンテを直しました。\n\nhttps://example.com/a\n\n`bun run check`')
   assert.equal(replyOf(['Done.']), 'Done.')
 })

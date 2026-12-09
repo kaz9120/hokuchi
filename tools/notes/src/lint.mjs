@@ -192,7 +192,8 @@ export function lintDraft(md) {
 
   // --- 冒頭 -----------------------------------------------------------------
   const first = paras[0];
-  if (/^(本記事|この記事)(は|では)/.test(first)) {
+  // アドベントカレンダーの何日目かを冒頭に置くのは、公開済み記事の型なので咎めない
+  if (/^(本記事|この記事)(は|では)/.test(first) && !/Advent Calendar|アドベントカレンダー|adventar\.org|qiita\.com\/advent-calendar/i.test(first)) {
     add(SEV.warn, 'opening-boilerplate', '冒頭が記事の説明から始まっている。場面かエピソードから入る', first.slice(0, 30));
   }
   if (visibleLength(first) > 160) {

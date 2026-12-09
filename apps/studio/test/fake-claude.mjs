@@ -25,7 +25,7 @@ const out = (o) => process.stdout.write(JSON.stringify(o) + '\n')
 out({ type: 'system', subtype: 'init', session_id: session })
 if (prompt.includes('#失敗')) process.exit(3)
 if (prompt.includes('#待つ')) await wait()
-out({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: '候補を書きました。' } } })
+out({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: prompt.includes('#二段') ? '1. 先に書いた問いです' : '候補を書きました。' } } })
 out({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Write', input: { file_path: proposals } }] } })
 if (draft) writeFileSync(`${draft}/index.md`, '---\ntitle: 仮の題\n---\n\n本文を書いた。\n')
 if (proposals) {

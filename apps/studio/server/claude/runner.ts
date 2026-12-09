@@ -105,11 +105,12 @@ export function claudeArgs({ sessionId, writable, denyWrite = [], denyRead = [] 
   ]
 }
 
-/** 会話に残す返事。道具をはさんで書いた返し (segments) のうち、日本語を含まない途中経過は落とす。最後の返しはいつも残す */
+/** 会話に残す返事。最後の返しはいつも残す。道具をはさんで前に書いた返しは、話者への問い (？ か番号付きの行) を含むものだけ残し、
+ *  「〜を作ります」「Next I'll …」のような途中経過は落とす。前の返しを全部捨てると、先に書いた問いが消える */
 export function replyOf(segments: string[]): string {
   const parts = segments.map((p) => p.trim()).filter(Boolean)
-  const ja = /[\u3040-\u30ff\u3400-\u9fff]/
-  return parts.filter((p, i) => i === parts.length - 1 || ja.test(p)).join('\n\n')
+  const asks = /[？?]|^\s*\d+[.．、)]\s/m
+  return parts.filter((p, i) => i === parts.length - 1 || asks.test(p)).join('\n\n')
 }
 
 /** 道具の呼び出しを、会話に出す 1 行にする */

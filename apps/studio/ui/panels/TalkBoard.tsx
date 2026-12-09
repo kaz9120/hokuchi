@@ -1,10 +1,11 @@
 import { STRONG, classifyDiff, isChange, type DiffResult } from '../../shared/diff.ts'
 // 発表の「絵コンテ」「スライド」「発表」の面。コマ (縮小画像と話すこと) を並べ、流れ (時間) を上に出す。
 // 話すことはその場で直せ、コマを指して話せる。発表のステップでは、発表したこととサイトに出すことを扱う
-import { CalendarClock, ExternalLink, Eye, Play, Presentation, Rocket } from 'lucide-react'
+import { ExternalLink, Eye, Play, Presentation, Rocket } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Badge, Button, Callout, CalloutDescription, CalloutTitle, Input, Textarea, cn, toast } from 'takibi-design-system'
+import { Badge, Button, Callout, CalloutDescription, CalloutTitle, Textarea, cn, toast } from 'takibi-design-system'
 import type { SceneView, TalkView } from '../../shared/types'
+import { stepLabelOf } from '../../shared/types'
 import { api } from '../lib/api'
 import type { WorkCtx } from '../pages/Work'
 import { Advance, Frame, PointButton, Section, LinkButton } from './common'
@@ -21,15 +22,15 @@ export function TalkBoard({ ctx }: { ctx: WorkCtx }) {
     step === 'storyboard' ? (
       <Advance ctx={ctx} action="decide-storyboard" label="この絵コンテで作る" disabled={!talk?.scenes.length} />
     ) : step === 'slides' ? (
-      <Advance ctx={ctx} action="ready" label="発表の準備ができた" disabled={!talk?.scenes.length} />
+      <Advance ctx={ctx} action="ready" label="このスライドで出す" disabled={!talk?.scenes.length} />
     ) : (
       <Present ctx={ctx} />
     )
   return (
-    <Frame ctx={ctx} title={step === 'storyboard' ? '絵コンテ' : step === 'slides' ? 'スライド' : '発表'} lead={w.decided.plot ? undefined : w.decided.core} footer={footer}>
+    <Frame ctx={ctx} title={stepLabelOf(step, w.decided.scope)} lead={w.decided.plot ? undefined : w.decided.core} footer={footer}>
       {w.decided.plot && step !== 'present' && <PlotCard plot={w.decided.plot} />}
       {/* 組み立てが見た目の差で止まったら、確かめる画像を本文の先頭に出す (下の帯に入れると本文を覆う) */}
-      {step === 'present' && w.decided.scope === 'public' && w.presented && w.deployBlocked ? <SiteDiff count={w.deployBlocked} /> : null}
+      {step === 'present' && w.decided.scope === 'public' && w.deployBlocked ? <SiteDiff count={w.deployBlocked} /> : null}
       {talk?.stageUrl && (
         <div className="flex flex-wrap gap-2">
           <LinkButton variant="secondary" href={talk.stageUrl}>
@@ -152,42 +153,26 @@ function Koma({ ctx, scene, n, note, screen, talk }: { ctx: WorkCtx; scene: Scen
 }
 
 /** 発表のステップの終わり。発表した・日を直す・サイトに出す */
+/** 最後の段の下の帯。公開の発表はサイトに出し、社内の発表は HTML と PDF に書き出す。どちらも出せたことが終わりの印で、発表したかは問わない */
 function Present({ ctx }: { ctx: WorkCtx }) {
   const w = ctx.view.work
-  const [date, setDate] = useState(w.decided.event?.date ?? '')
-  const isPublic = w.decided.scope === 'public'
-  const past = !!w.decided.event?.date && w.decided.event.date < new Date().toLocaleDateString('sv-SE')
-  if (!w.presented)
+  if (w.decided.scope !== 'public')
     return (
       <div className="flex w-full flex-wrap items-center gap-3">
-        {past && (
-          <span className="flex items-center gap-1.5 text-sm text-warning">
-            <CalendarClock className="size-4" aria-hidden />
-            発表する日（{w.decided.event?.date}）を過ぎています
-          </span>
-        )}
-        <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-40" aria-label="発表する日" />
-        <Button variant="ghost" disabled={date === (w.decided.event?.date ?? '')} title={date === (w.decided.event?.date ?? '') ? '日付を変えると押せます' : undefined} onClick={() => void ctx.press('set-date', { date })}>
-          日を直す
+        <span className="text-sm text-fg-muted">1 つの HTML と PDF に書き出します。書き出したら、手直しするまで終わりです</span>
+        <Button size="lg" className="ml-auto" disabled={ctx.locked} onClick={() => void ctx.press('export')}>
+          <ExternalLink aria-hidden />
+          HTML と PDF に書き出す
         </Button>
-        {!isPublic && (
-          <Button variant="secondary" disabled={ctx.locked} onClick={() => void ctx.press('export')}>
-            HTML と PDF に書き出す
-          </Button>
-        )}
-        <Advance ctx={ctx} action="presented" label="発表した" />
       </div>
     )
-  if (!isPublic) return null
   return (
-    <div className="flex w-full flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="text-sm text-fg-muted">{w.deployBlocked ? '上の前後の画像を確かめてから押してください' : 'サイトを組み立て、slides.y-kaz.com に出します'}</span>
-        <Button size="lg" className="ml-auto" disabled={ctx.locked} onClick={() => void ctx.press('deploy', { accept: !!w.deployBlocked })}>
-          {w.deployBlocked ? <Rocket aria-hidden /> : <ExternalLink aria-hidden />}
-          {w.deployBlocked ? 'この変化で出す' : 'サイトに出す'}
-        </Button>
-      </div>
+    <div className="flex w-full flex-wrap items-center gap-3">
+      <span className="text-sm text-fg-muted">{w.deployBlocked ? '上の前後の画像を確かめてから押してください' : 'サイトを組み立て、slides.y-kaz.com に出します。URL が開けたら終わりです'}</span>
+      <Button size="lg" className="ml-auto" disabled={ctx.locked} onClick={() => void ctx.press('deploy', { accept: !!w.deployBlocked })}>
+        {w.deployBlocked ? <Rocket aria-hidden /> : <ExternalLink aria-hidden />}
+        {w.deployBlocked ? 'この変化で出す' : 'サイトに出す'}
+      </Button>
     </div>
   )
 }

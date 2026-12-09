@@ -52,9 +52,11 @@ function phaseOf(work: Work, step: Step | 'shipped'): Phase {
         file: 'slides',
         todo: `承認した絵コンテから画面を作る。構成と言葉は変えない。テーマが mosh なら MOSH のテンプレート (テーマの背景・色・書体・ロゴの枠) に厳密に従う。先に表紙・覚えて帰る瞬間・まとめの 3 か所を作って見せ、話者が良いと言ってから残りを作る。bun run check ${talk ?? '<発表のフォルダ>'} --motion で撮った静止画を自分の目で見て、かっこよくなるまで直す。他のトークのシーンと、このトークの scenes/ にある下書きは、見た目の参考にしない。返事に進み具合と、確かめていないことを書く`,
       }
-    case 'present':
-      if (talk && hasLook(talk)) return lookedPhase(talk)
-      return { dir: 'crafting-presentation', file: 'fix', todo: '指されたコマを直し、check を回す' }
+    case 'present': {
+      // 出す前の段。ノートを読み直し、原案に戻す話を挙げる。話者がコマを指して直しを頼んだら、直しの規則で直す
+      const back = work.from ? '発表にあって原案に無い話を proposals.yaml の back に、話者の直しから見つけた新しい「防ぎたいこと」を prevent に 1 つまで書く。無ければ書かない。' : ''
+      return { dir: 'crafting-presentation', file: 'after', todo: `ノートを${work.decided.scope === 'public' ? '公開物' : '配布物'}として読み直して直す。${back}話者がコマを指して直しを頼んだときは steps/fix.md を開き、その規則で直して check を回す` }
+    }
     case 'trailer':
     case 'deliver':
       return { dir: 'shaping-ideas', file: 'trailer', todo: '下の本編から、予告編の案を 3 つまで proposals.yaml の trailers に書く' }

@@ -482,9 +482,9 @@ test('番: 出した記録があっても、記録が残る間は話者の番。
   assert.equal(turnOf({ ...base, dropped: { at: 'x' } }, at({ ...base, dropped: {} }), false, []), 'dropped')
 })
 
-test('社内の発表は、発表する日を過ぎても勝手に出したにせず、聞く', () => {
+test('発表の最後の段は、発表する日を過ぎても「発表したか」を聞かない。発表は資料を作る流れの外の出来事なので', () => {
   const w: any = { kind: 'talk', step: 'present', decided: { scope: 'internal', event: { date: '2020-01-01' } } }
-  assert.equal(askOf(w, {}, 'reading', 'you', []), '発表したか、日を直すかを決める')
+  assert.equal(askOf(w, {}, 'reading', 'you', []), 'ノートの直しを読み、出す')
 })
 
 test('進む操作の表は、記事と発表で全ステップをつなぐ', () => {
@@ -514,7 +514,8 @@ test('表の外の操作 (公開・記録) も、押せない状態ならサー�
   assert.equal(refuseAction({ ...note, shipped: { at: 'x', by: 'note' } }, 'record', false, {}), null)
   const talk: any = { kind: 'talk', step: 'present', decided: { scope: 'public' }, shipped: { at: 'x', by: 'site' } }
   assert.match(refuseAction(talk, 'set-scope', false, {})!, /できません/, 'サイトに出した発表は社内に戻せない')
-  assert.match(refuseAction({ ...talk, step: 'slides', shipped: null }, 'presented', false, {})!, /できません/)
+  assert.match(refuseAction({ ...talk, step: 'slides', shipped: null }, 'deploy', false, {})!, /できません/, 'スライドを決める前はサイトに出せない')
+  assert.equal(refuseAction({ ...talk, shipped: null }, 'deploy', false, {}), null, '発表したかを問わず、最後の段ならサイトに出せる')
 })
 
 test('前の実行が止まったら、終わったら送る文は送らずに残す', async () => {
@@ -610,7 +611,7 @@ test('社内の発表を公開にすると、トークのフォルダを公開�
   await assert.rejects(() => Promise.resolve(studio.press(id, 'set-scope', { scope: 'internal' })), /社内に戻せません|できません/)
 })
 
-test('社内の発表は「発表した」で出したになり、作品が変えたファイルだけを記録する', async () => {
+test('社内の発表は書き出したら出したになり、作品が変えたファイルだけを記録する', async () => {
   const repo = join(root, 'repo')
   mkdirSync(join(repo, 'articles/note'), { recursive: true })
   execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repo })
@@ -618,9 +619,8 @@ test('社内の発表は「発表した」で出したになり、作品が変�
   writeFileSync(join(repo, 'articles/note/mine.md'), 'この作品の変更\n')
   writeFileSync(join(repo, 'articles/note/other.md'), 'ほかの作品の変更\n')
   const { id } = await talkAt('present', 'internal')
-  await studio.press(id, 'presented')
-  await idle(id)
-  assert.equal(readWork(id).work.shipped?.by, 'presented')
+  // 書き出し (packages/stage の single) はテストでは動かさず、書き出せたあとの記録だけを置く
+  updateWork(id, (w) => (w.shipped = { at: '2026-12-01', by: 'exported' }))
   updateWork(id, (w) => (w.touched = ['articles/note/mine.md']))
   process.env.GIT_AUTHOR_NAME = process.env.GIT_COMMITTER_NAME = 't'
   process.env.GIT_AUTHOR_EMAIL = process.env.GIT_COMMITTER_EMAIL = 't@example.com'
@@ -634,21 +634,21 @@ test('社内の発表は「発表した」で出したになり、作品が変�
 })
 
 test('サイトに出した発表を手直しすると、出したあとでも話者の番になる', async () => {
-  const { id } = await talkAt('present', 'public')
-  updateWork(id, (w) => {
-    w.presented = { at: '2026-12-01' }
-    w.shipped = { at: '2026-12-01', by: 'site' }
-    w.recorded = true
-  })
-  assert.equal(studio.view(id).turn, 'shipped')
-  await studio.press(id, 'rework')
-  assert.equal(studio.view(id).turn, 'you')
-  assert.equal(studio.view(id).ask, '変わった見た目を確かめて、サイトに出す')
+  for (const scope of ['public', 'internal'] as const) {
+    const { id } = await talkAt('present', scope)
+    updateWork(id, (w) => {
+      w.shipped = { at: '2026-12-01', by: scope === 'public' ? 'site' : 'exported' }
+      w.recorded = true
+    })
+    assert.equal(studio.view(id).turn, 'shipped')
+    await studio.press(id, 'rework')
+    assert.equal(studio.view(id).turn, 'you', `${scope} の発表も手直しできる`)
+    assert.equal(readWork(id).work.step, 'present')
+  }
 })
 
 test('サイトに出すと、見た目が変わったら止まって件数を残し、「この変化で出す」で受け入れて公開する', async () => {
   const { id, dir } = await talkAt('present', 'public')
-  updateWork(id, (w) => (w.presented = { at: '2026-12-01' }))
   // public: false のままだと、サイトの組み立てに載らずに「出した」になっていた
   writeFileSync(join(root, 'talks', dir, 'talk.tsx'), 'export default { public: false }\n')
   const wait = async (ok: () => boolean) => {
@@ -718,12 +718,14 @@ test('絵コンテとスライドは、時間切れなら同じセッション�
   assert.equal(studio.view(id).turn, 'you')
 })
 
-test('「発表の準備ができた」はステップだけ進め、Claude を動かさない', async () => {
+test('「このスライドで出す」は最後の段に進め、出す前にノートを読み直してもらう', async () => {
   const { id } = await talkAt('slides', 'internal')
   await studio.press(id, 'ready')
   assert.equal(readWork(id).work.step, 'present')
-  assert.equal(studio.conductor.busy(id), false)
+  await idle(id)
+  assert.ok(readChat(id).some((c) => c.role === 'claude'), 'Claude がノートを読み直した')
   assert.equal(studio.view(id).turn, 'you')
+  assert.equal(readWork(id).work.shipped ?? null, null, '読み直しただけでは出したにならない')
 })
 
 test('Claude が要らないと書いたファイルは、話者が押すとごみ箱へ移る。中身のフォルダの外は移せない', async () => {

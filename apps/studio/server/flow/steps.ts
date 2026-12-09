@@ -19,7 +19,8 @@ export const ADVANCES: Record<Kind, Advance[]> = {
   talk: [
     { action: 'decide-plot', from: 'plot', to: 'storyboard', label: 'このプロットで絵コンテへ', prompt: 'プロットが決まった。トークのフォルダを用意したので、完全版の絵コンテを書き、下書きのシーンを置いて' },
     { action: 'decide-storyboard', from: 'storyboard', to: 'slides', label: 'この絵コンテで作る', prompt: '絵コンテが決まった。シーンを実装し、check で確かめて' },
-    { action: 'ready', from: 'slides', to: 'present', label: '発表の準備ができた', prompt: '' },
+    // 出す前に、ノートを公開物・配布物として読み直す。発表した後ではなく出す前に読み直すのは、話者が登壇の前に資料を出して共有するため
+    { action: 'ready', from: 'slides', to: 'present', label: 'このスライドで出す', prompt: 'スライドが決まった。出す前に、ノートを会場にいなかった人が読んでも通じる形に読み直して直し、原案に足す話があれば書いて' },
   ],
   trailer: [{ action: 'decide-trailer', from: 'trailer', to: 'deliver', label: 'この予告編を流す', prompt: '' }],
 }
@@ -34,7 +35,7 @@ const DEFAULT_ASK: Record<Step, string> = {
   publish: 'タイトルと名前を選び、note に貼って公開した URL を貼る',
   storyboard: 'コマを読み、直したい所を指して話す',
   slides: 'スライドを通しで見て、直したい所を指して話す',
-  present: '発表したら「発表した」を押す',
+  present: 'ノートの直しを読み、出す',
   trailer: '流す案を選ぶ',
   deliver: '流したら、投稿の URL を貼る',
 }
@@ -60,14 +61,13 @@ export function askOf(work: Work, proposals: Proposals, state: State, turn: Turn
   if (turn === 'shipped') {
     if (work.kind === 'genan') return '決まった原案。記事や発表にできます'
     if (work.kind === 'trailer') return '流した'
-    return work.kind === 'note' ? '公開した' : work.decided.scope === 'public' ? 'サイトに出した' : '社内で発表した'
+    return work.kind === 'note' ? '公開した' : work.decided.scope === 'public' ? 'サイトに出した' : '書き出した'
   }
   if (chores.length) return chores.join('・')
   if (state === 'checking') return '確かめてもらっています'
   if (turn === 'claude') return 'Claude が作業中'
   if (state === 'choosing') return '直す指摘を選ぶ'
-  if (work.kind === 'talk' && work.step === 'present' && work.presented && work.decided.scope === 'public') return '変わった見た目を確かめて、サイトに出す'
-  if (work.kind === 'talk' && work.step === 'present' && !work.presented && work.decided.event?.date && work.decided.event.date < today()) return '発表したか、日を直すかを決める'
+  if (work.kind === 'talk' && work.step === 'present' && work.deployBlocked) return '変わった見た目を確かめて、サイトに出す'
   return proposals.ask?.text || DEFAULT_ASK[work.step]
 }
 

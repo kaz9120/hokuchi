@@ -24,10 +24,13 @@ export const STEP_LABEL: Record<Step, string> = {
   publish: '公開',
   storyboard: '絵コンテ',
   slides: 'スライド',
-  present: '発表',
+  present: '公開',
   trailer: '予告編',
   deliver: '流す',
 }
+
+/** 段の名前。発表の最後の段は、公開範囲で中身が違うので名前も分ける (公開はサイトに出す、社内は HTML と PDF に書き出す) */
+export const stepLabelOf = (step: Step, scope?: Scope | null) => (step === 'present' && scope !== 'public' ? '書き出し' : STEP_LABEL[step])
 
 export type Scope = 'public' | 'internal'
 
@@ -120,7 +123,7 @@ export type AskKind = 'choose' | 'answer' | 'read' | 'press'
 /** Claude が返事の終わりに書く「話者に求めること」 */
 export type Ask = { kind: AskKind; text: string }
 
-export type Shipped = { at: string; by: 'note' | 'site' | 'presented' | 'posted'; ref?: string }
+export type Shipped = { at: string; by: 'note' | 'site' | 'exported' | 'presented' | 'posted'; ref?: string }
 
 /** work.yaml の中身 */
 export type Work = {

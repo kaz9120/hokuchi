@@ -4,7 +4,7 @@ import { ArrowRight, Loader2, Megaphone, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Badge, Button, Callout, CalloutDescription, CalloutTitle, EmptyState, EmptyStateDescription, EmptyStateTitle, Heading, Skeleton, ToggleGroup, ToggleGroupItem, cn, toast } from 'takibi-design-system'
 import type { Card, HomeView } from '../../shared/types'
-import { KIND_LABEL, STEP_LABEL } from '../../shared/types'
+import { KIND_LABEL, stepLabelOf } from '../../shared/types'
 import { Composer } from '../components/Composer'
 import { api } from '../lib/api'
 import { link, navigate } from '../lib/router'
@@ -187,7 +187,7 @@ function TodoRow({ card: c }: { card: Card }) {
           <div className="flex flex-wrap items-center gap-2">
             <Badge>{KIND_LABEL[c.kind]}</Badge>
             {c.kind === 'talk' && c.scope === 'internal' && <Badge variant="info">社内</Badge>}
-            {c.kind !== 'genan' && <span className="text-sm text-fg-muted">{STEP_LABEL[c.step]}</span>}
+            {c.kind !== 'genan' && <span className="text-sm text-fg-muted">{stepLabelOf(c.step, c.scope)}</span>}
             {c.date && <span className="text-sm text-fg-muted tabular-nums">{c.date}</span>}
           </div>
           <span className="truncate text-base font-semibold text-fg-strong">{c.title}</span>

@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Check, ChevronDown, Loader2, MoreHorizontal, Tri
 import { useEffect, useRef, useState } from 'react'
 import { ToggleGroup, ToggleGroupItem, AlertDialog, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, Badge, Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Skeleton, Step, Steps, cn, toast } from 'takibi-design-system'
 import type { Anchor, ChatEntry, WorkView } from '../../shared/types'
-import { KIND_LABEL, STEPS, STEP_LABEL } from '../../shared/types'
+import { KIND_LABEL, STEPS, stepLabelOf } from '../../shared/types'
 import { Composer } from '../components/Composer'
 import { Markdown } from '../components/Markdown'
 import { api, fileUrl, useEvents, useLoad } from '../lib/api'
@@ -73,7 +73,7 @@ export function WorkPage({ id }: { id: string }) {
           {steps.length > 1 && (
             <Steps current={current} className="order-last min-w-[280px] flex-1 basis-full lg:order-none lg:basis-0">
               {steps.map((s) => (
-                <Step key={s} title={STEP_LABEL[s]} />
+                <Step key={s} title={stepLabelOf(s, view.work.decided.scope)} />
               ))}
             </Steps>
           )}
@@ -83,7 +83,7 @@ export function WorkPage({ id }: { id: string }) {
       </div>
       <div className="flex shrink-0 flex-col items-center gap-1.5 border-b border-line-subtle px-4 py-2 lg:hidden">
         <ToggleGroup variant="segmented" size="sm" value={[pane]} onValueChange={(v) => v[0] && setPane(v[0] as 'chat' | 'panel')} aria-label="表示">
-          <ToggleGroupItem value="panel">{STEP_LABEL[view.work.step]}</ToggleGroupItem>
+          <ToggleGroupItem value="panel">{stepLabelOf(view.work.step, view.work.decided.scope)}</ToggleGroupItem>
           <ToggleGroupItem value="chat">
             会話{anchors.length ? `（${anchors.length}）` : ''}
             {talkAsk && pane !== 'chat' && <span className="ml-1 size-2 rounded-full bg-brand" aria-label="Claude が聞いています" />}

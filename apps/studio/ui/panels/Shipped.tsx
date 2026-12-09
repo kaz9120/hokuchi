@@ -10,7 +10,7 @@ export function Shipped({ ctx }: { ctx: WorkCtx }) {
   const w = ctx.view.work
   const { back = [], prevent } = ctx.view.proposals
   const files = ctx.view.uncommitted ?? []
-  const what = w.kind === 'trailer' ? '流した予告編' : w.kind === 'note' ? '公開した記事' : w.decided.scope === 'public' ? 'サイトに出した発表' : '社内で発表した発表'
+  const what = w.kind === 'trailer' ? '流した予告編' : w.kind === 'note' ? '公開した記事' : w.decided.scope === 'public' ? 'サイトに出した発表' : '書き出した発表'
   return (
     <Frame ctx={ctx} title={ctx.view.chores.length ? '片付け' : '出した'} lead={`${what}（${(w.shipped?.at ?? '').slice(0, 10)}）`}>
       <div className="flex flex-wrap gap-2">
@@ -44,7 +44,7 @@ export function Shipped({ ctx }: { ctx: WorkCtx }) {
             追記する
           </Button>
         )}
-        {w.kind === 'talk' && w.decided.scope === 'public' && (
+        {w.kind === 'talk' && (
           <Button variant="ghost" disabled={ctx.locked} onClick={() => void ctx.press('rework')}>
             スライドを手直しする
           </Button>

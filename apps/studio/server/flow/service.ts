@@ -127,7 +127,7 @@ export class Studio {
 
   /** 元になったものと、ここから作ったもの */
   private family(work: Work): WorkView['family'] {
-    const item = (w: Work, rel: 'from' | 'made') => ({ id: w.id, kind: w.kind, title: titleOf(w), status: w.dropped ? 'やめた' : isOut(w) ? `${(w.shipped!.at ?? '').slice(0, 10)} に${w.kind === 'trailer' ? '流した' : w.shipped!.by === 'presented' ? '発表した' : '公開した'}` : w.kind === 'genan' && w.settledAt ? '決まった' : `${STEP_LABEL[w.step]}の途中`, rel })
+    const item = (w: Work, rel: 'from' | 'made') => ({ id: w.id, kind: w.kind, title: titleOf(w), status: w.dropped ? 'やめた' : isOut(w) ? `${(w.shipped!.at ?? '').slice(0, 10)} に${w.kind === 'trailer' ? '流した' : w.shipped!.by === 'presented' ? '発表した' : w.shipped!.by === 'exported' ? '書き出した' : '公開した'}` : w.kind === 'genan' && w.settledAt ? '決まった' : `${STEP_LABEL[w.step]}の途中`, rel })
     const out: WorkView['family'] = []
     if (work.from && isWork(work.from)) out.push(item(readWork(work.from).work, 'from'))
     for (const id of listWorkIds()) {
@@ -252,7 +252,7 @@ export class Studio {
       if (w.kind === 'note' && w.note?.key) keys.add(w.note.key)
       const td = talkDirOf(w)
       if (td) talkDirs.add(td)
-      if (w.kind === 'genan' || w.kind === 'trailer' || (!w.shipped && !w.presented)) continue
+      if (w.kind === 'genan' || w.kind === 'trailer' || !w.shipped) continue
       if (w.dropped) continue
       const archive = w.note?.key ? listArchives().find((a) => a.url?.endsWith(`/n/${w.note!.key}`)) : null
       items.push({
@@ -675,17 +675,6 @@ export class Studio {
         this.notify(id)
         return
       }
-      case 'presented': {
-        updateWork(id, (w) => {
-          w.presented = { at: new Date().toISOString() }
-          if (w.decided.scope !== 'public') {
-            w.shipped = { at: new Date().toISOString(), by: 'presented' }
-            w.recorded = false
-          }
-        })
-        appendChat(id, { role: 'system', text: '発表しました', tone: 'step' })
-        return this.conductor.ask(id, { prompt: work.decided.scope === 'public' ? '発表が終わった。ノートを公開物として読み直して直し、原案に足す話があれば書いて' : '発表が終わった。原案に足す話があれば書いて', step: 'shipped', fresh: true })
-      }
       case 'set-date': {
         updateWork(id, (w) => ((w.decided.event ??= {}).date = String(payload.date ?? '')))
         this.notify(id)
@@ -752,7 +741,7 @@ export class Studio {
           w.reworking = true
           w.step = 'present'
         })
-        appendChat(id, { role: 'system', text: 'スライドの手直しを始めました。直したら、もう一度サイトに出してください', tone: 'step' })
+        appendChat(id, { role: 'system', text: work.decided.scope === 'public' ? 'スライドの手直しを始めました。直したら、もう一度サイトに出してください' : 'スライドの手直しを始めました。直したら、もう一度書き出してください', tone: 'step' })
         this.notify(id)
         return
       }
@@ -761,6 +750,14 @@ export class Studio {
         if (!dir) throw invalid('発表のフォルダがありません')
         return this.serverJob(id, '1 つの HTML と PDF に書き出しています', async () => {
           await run('node', ['packages/stage/cli.mjs', 'single', dir, ...(payload.present ? ['--present'] : [])], { cwd: repoRoot, maxBuffer: 20 << 20, timeout: 15 * 60_000 })
+          // 社内の発表は、書き出せたことが終わりの印。ボタンを押したことではなく、HTML ができたことで決める
+          const done = work.decided.scope !== 'public' && work.step === 'present' && readdirSync(join(dir, 'out')).some((f) => f.endsWith('.html'))
+          if (done)
+            updateWork(id, (w) => {
+              w.shipped = { at: new Date().toISOString(), by: 'exported' }
+              w.reworking = false
+              w.recorded = false
+            })
           appendChat(id, { role: 'system', text: `書き出しました: ${join(dir, 'out')} の HTML と PDF`, tone: 'step' })
           reveal(join(dir, 'out'))
         })
@@ -945,7 +942,7 @@ export class Studio {
     const from = talkDirOf(work)
     updateWork(id, (w) => {
       w.decided.scope = scope
-      if (scope === 'public' && w.shipped?.by === 'presented') {
+      if (scope === 'public' && (w.shipped?.by === 'presented' || w.shipped?.by === 'exported')) {
         w.shipped = null
         w.recorded = false
       }
@@ -963,7 +960,6 @@ export class Studio {
       } catch {}
     }
     appendChat(id, { role: 'system', text: scope === 'public' ? '公開する発表にしました（フォルダを talks/ に移しました）' : '社内の発表にしました', tone: 'step' })
-    if (scope === 'public' && next.presented) this.conductor.ask(id, { prompt: '社内で発表したこの発表を公開することにした。ノートを公開物として読み直して直して', step: 'shipped', fresh: true })
     this.notify(id)
   }
 
@@ -1054,16 +1050,15 @@ export function refuseAction(w: Work, action: string, busy: boolean, p: Proposal
     push: () => !!w.shipped,
     revise: () => note && shipped,
     'cancel-revise': () => note && !!w.revising,
-    presented: () => talk && w.step === 'present' && !w.presented,
-    'set-date': () => talk && !w.presented,
+    'set-date': () => talk && !w.shipped,
     'set-scope': () => talk && !(w.shipped?.by === 'site'),
-    deploy: () => talk && w.decided.scope === 'public' && w.step === 'present' && !!w.presented && (!w.shipped || !!w.reworking),
+    deploy: () => talk && w.decided.scope === 'public' && w.step === 'present' && (!w.shipped || !!w.reworking),
     'allow-parts': () => talk && !shipped,
     'accept-look': () => talk && !shipped && (w.step === 'slides' || w.step === 'present'),
     'trash-file': () => !!p.trash?.length,
     'keep-file': () => !!p.trash?.length,
     'step-back': () => !shipped && w.step !== STEPS[w.kind][0],
-    rework: () => talk && !!w.shipped && w.decided.scope === 'public' && !w.reworking,
+    rework: () => talk && !!w.shipped && !w.reworking,
     export: () => talk,
     'set-series': () => w.kind === 'genan',
     'no-trailer': () => note || talk,

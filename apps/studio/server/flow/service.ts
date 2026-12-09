@@ -398,6 +398,23 @@ export class Studio {
     return { prompt, step, onStart: record, label: text || anchors.map((a) => a.label).join('・'), keep }
   }
 
+  /** 出したものにあった話を、元の原案に足す。「原案に戻す」を押したことが話者の判断なので、原案を作り直しに戻さず、Claude も動かさない。
+   *  前は原案に話しかける形で送っていたため、決まっていた原案が作り直しに戻り、話者がもう一度「決める」を押すことになっていた (2026-12) */
+  private addToGenan(genanId: string, text: string, from: string) {
+    const { work: g } = readWork(genanId)
+    if (g.kind !== 'genan') throw invalid('元が原案ではありません')
+    const story = { text, from }
+    updateWork(genanId, (w) => {
+      if (w.decided.genan) w.decided.genan.stories = [...(w.decided.genan.stories ?? []), story]
+      // 決まった時刻を進め、この原案から作りかけの記事や発表に「原案が新しくなった」と知らせる
+      if (w.settledAt) w.settledAt = new Date().toISOString()
+    })
+    // 作り直しの途中なら、候補にも足す (決めるときに候補で上書きされて消えないように)
+    if (!g.settledAt && readProposals(genanId).proposals.genan) writeProposals(genanId, (p) => p.genan && (p.genan.stories = [...(p.genan.stories ?? []), story]))
+    appendChat(genanId, { role: 'system', text: `${from}: ${text}`, tone: 'step' })
+    this.notify(genanId)
+  }
+
   /** 取ったページを files/ に Markdown で残す。話者が貼ったものと同じく、作品の材料になる */
   private savePages(work: Work, fetched: Fetched[]): string[] {
     const ok = fetched.filter((f): f is Extract<Fetched, { text: string }> => 'text' in f)
@@ -594,7 +611,7 @@ export class Studio {
       case 'skip-back': {
         const item = readProposals(id).proposals.back?.[Number(payload.index)]
         if (!item || !work.from) throw invalid('その話はもう一覧にありません')
-        if (action === 'take-back') this.say(work.from, { text: `公開した${KIND_LABEL[work.kind]}「${titleOf(work)}」で足した話:\n${item}` })
+        if (action === 'take-back') this.addToGenan(work.from, item, `公開した${KIND_LABEL[work.kind]}「${titleOf(work)}」で足した話`)
         writeProposals(id, (p) => {
           p.back = (p.back ?? []).filter((x) => x !== item)
           if (!p.back.length) delete p.back

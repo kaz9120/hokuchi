@@ -770,3 +770,18 @@ test('話した文から URL を拾う。句読点と閉じかっこは含めず
   assert.deepEqual(urlsIn('これ見て https://example.com/a。あと（https://example.com/b）と https://example.com/a'), ['https://example.com/a', 'https://example.com/b'])
   assert.deepEqual(urlsIn('URL は無い'), [])
 })
+
+test('「原案に戻す」は決まった原案にそのまま足し、原案を作り直しに戻さず Claude も動かさない', async () => {
+  const id = await made('talk')
+  const src = readWork(id).work.from!
+  const before = readWork(src).work
+  assert.ok(before.settledAt, '元の原案は決まっている')
+  updateWork(id, (w) => (w.shipped = { at: '2026-12-01', by: 'site' }))
+  writeProposals(id, (p) => (p.back = ['発表で足した話']))
+  await studio.press(id, 'take-back', { index: 0 })
+  const after = readWork(src).work
+  assert.ok(after.settledAt && after.settledAt >= before.settledAt!, '決まったまま')
+  assert.equal(after.decided.genan?.stories.at(-1)?.text, '発表で足した話')
+  assert.equal(studio.view(src).live.state, 'idle', 'Claude は動かない')
+  assert.notEqual(studio.view(src).turn, 'you')
+})

@@ -177,7 +177,22 @@ export class Conductor {
     this.launch(id, job)
   }
 
+  /** 1 つの作品で Claude を起こせなくても、studio ごと落とさない (2026-12 に、原案の欄の形で例外になり、ほかの作品の実行も止まった) */
   private launch(id: string, job: Job) {
+    try {
+      this.launchRun(id, job)
+    } catch (err) {
+      console.error(err)
+      const s = this.slot(id)
+      s.run = null
+      s.live = { state: 'idle', text: '', tools: [], queuedText: s.live.queuedText }
+      appendChat(id, { role: 'system', text: `Claude を起こせませんでした: ${err instanceof Error ? err.message : String(err)}`, tone: 'error' })
+      this.notify(id)
+      this.notify('home')
+    }
+  }
+
+  private launchRun(id: string, job: Job) {
     const s = this.slot(id)
     const outside = changedSince(readWork(id).work)
     if (outside.length)

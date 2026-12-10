@@ -2,7 +2,7 @@
 // 点数と順位は返させない。「もっと良く」とは頼まず、何を渡し、何に外れていたら挙げるかを決めて頼む (定義は design/)
 import type { Reviewer } from '../../shared/flow.ts'
 import type { Plot, Proposals, Review, ReviewFinding, Step, Trailer, Work } from '../../shared/types.ts'
-import { FORM_LABEL, ngOf } from '../../shared/types.ts'
+import { FORM_LABEL, ngOf, wantsOf } from '../../shared/types.ts'
 import { askClaude, askGemini, type Asking } from '../infra/ask.ts'
 import { FABLE, GEMINI_THINK, GEMINI_WORDS, MODEL } from '../infra/config.ts'
 import { invalid } from '../infra/errors.ts'
@@ -129,8 +129,14 @@ type Plan = { ask: () => Asking; read: (answer: any) => Pick<Review, 'findings' 
 /** 発表の段で、話者がこの作品で話したこと。確かめ済みの事実と決めたことなので、レビュー役に蒸し返させない (2026-12 に、渡さずに頼んだ Fable が決めたことを危ないと指摘した) */
 const settledText = (work: Work, step: Step) =>
   step === 'plot' || step === 'draft' || step === 'storyboard' || step === 'slides' || step === 'present'
-    ? `\n# 話者がこの作品で話したこと (確かめ済みの事実と、決めたこと。ここで決めたことは指摘しない)\n${readMaterial(work.id)}${webText(work, WEB_BUDGET) ? `\n\n# 話者が貼った URL から取ったページ (ここにある事実は出どころとして使ってよい)\n${webText(work, WEB_BUDGET)}` : ''}`
+    ? `${wantsText(work)}\n# 話者がこの作品で話したこと (確かめ済みの事実と、決めたこと。ここで決めたことは指摘しない)\n${readMaterial(work.id)}${webText(work, WEB_BUDGET) ? `\n\n# 話者が貼った URL から取ったページ (ここにある事実は出どころとして使ってよい)\n${webText(work, WEB_BUDGET)}` : ''}`
     : ''
+
+/** 話者が入れたいと言った話。防ぎたいこと (結びを抱負にしない、など) と食い違っても消させない。2026-12 に、来年の意気込みで終えたいと言ったのに、指摘を採ると結びが消えた */
+const wantsText = (work: Work) => {
+  const wants = wantsOf(work.decided.genan)
+  return wants.length ? `\n# 話者が入れたいと言った話 (話者が決めたこと。これに当たる文は、防ぎたいことに触れても消す指摘をしない。言い方の直しはしてよい)\n${wants.map((w) => `- ${w}`).join('\n')}\n` : ''
+}
 
 function planOf(work: Work, by: Reviewer, target: string): Plan {
   const step = work.step

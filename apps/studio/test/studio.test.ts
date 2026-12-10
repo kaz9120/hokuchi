@@ -357,6 +357,12 @@ test('話した記録とプロットに無い数字を、原稿の段落に出�
   assert.deepEqual(unknownNumbers(w, '240gの台を 1000円で買い、30分使った。![図](assets/20260101.png)'), ['30'])
 })
 
+test('原案の ng に「〜: 〜」と書かれて YAML で対応表になっても、1 行の文字列として読む', async () => {
+  const { ngOf } = await import('../shared/types.ts')
+  const ng = ngOf({ ng: [{ 答えが出るまで伏せる: '同僚の名前' } as any, '『MOSH 2.0』'] })
+  assert.deepEqual(ng, ['答えが出るまで伏せる: 同僚の名前', '『MOSH 2.0』'])
+})
+
 test('原案の入れたい話は、プロットを立てる段に見出しで渡り、原稿の段には渡らない', () => {
   const w = createWork('note')
   w.decided.genan = { view: 'x', stories: [], wants: ['IT 業界への当たりが変わったヘビーな 1 年'] }

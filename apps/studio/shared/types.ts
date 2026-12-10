@@ -41,8 +41,12 @@ export type Option = { text: string; note?: string }
 export type Story = { text: string; from?: string }
 /** 原案。言葉の定義は design/words.yaml */
 /** 外に出さない範囲を、空行を落として返す。画面の入力欄は改行のたびに空の行を持つため */
-export const ngOf = (g?: { ng?: string[] } | null) => (g?.ng ?? []).map((x) => x.trim()).filter(Boolean)
-export const wantsOf = (g?: { wants?: string[] } | null) => (g?.wants ?? []).map((x) => x.trim()).filter(Boolean)
+/** 欄の 1 行を文字列にする。Claude が「答えが出るまで伏せる: 〜」と書くと、YAML ではコロンで対応表になる。文字列として扱うと studio が落ちた */
+export const lineOf = (x: unknown): string =>
+  typeof x === 'string' ? x : x && typeof x === 'object' ? Object.entries(x).map(([k, v]) => `${k}: ${lineOf(v)}`).join(' / ') : x == null ? '' : String(x)
+const linesOf = (xs: unknown) => (Array.isArray(xs) ? xs : xs == null ? [] : [xs]).map((x) => lineOf(x).trim()).filter(Boolean)
+export const ngOf = (g?: { ng?: unknown } | null) => linesOf(g?.ng)
+export const wantsOf = (g?: { wants?: unknown } | null) => linesOf(g?.wants)
 
 /** プロットの直し案を重ねる。空の値 (null・空文字) は省いたものとして元を残し、届けたい人と動くところは中の欄ごとに重ねる。サーバと画面が同じ重ね方を使う */
 export function mergePlot(now: Plot, fix: Partial<Plot>): Plot {

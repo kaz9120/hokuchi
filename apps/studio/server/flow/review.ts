@@ -304,7 +304,9 @@ export function ngWords(work: Work, text: string): string[] {
 export function unknownNumbers(work: Work, text: string): string[] {
   const norm = (s: string) => s.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/(\d),(?=\d{3})/g, '$1')
   const numbers = (s: string) => norm(s.replace(/https?:\/\/\S+/g, '').replace(/!?\[[^\]]*\]\([^)]*\)/g, '')).match(/\d+(?:\.\d+)?/g) ?? []
-  const known = new Set(numbers([sourcesOf(work, Infinity), yamlText(work.decided.genan ?? {}), yamlText(work.decided.plot ?? {}), yamlText(work.decided.event ?? {})].join('\n')))
+  // 話した記録の見出し (「## 2026-12-10 11:30（プロット）」) の日付と時刻は、話者が話した数字ではない。数えると、本文の「30」などを見逃し、テストも時刻で落ちた
+  const said = sourcesOf(work, Infinity).replace(/^## \d{4}-\d{2}-\d{2} \d{2}:\d{2}（[^）]*）$/gm, '')
+  const known = new Set(numbers([said, yamlText(work.decided.genan ?? {}), yamlText(work.decided.plot ?? {}), yamlText(work.decided.event ?? {})].join('\n')))
   return [...new Set(numbers(text))].filter((n) => !known.has(n))
 }
 

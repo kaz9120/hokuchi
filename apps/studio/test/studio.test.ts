@@ -42,7 +42,7 @@ const { TABLE, STATES, EVENTS, refusal, stateOf } = await import('../shared/flow
 const { readDesign, addPrevent, editPrevent } = await import('../server/store/design.ts')
 const { saveSeries } = await import('../server/store/series.ts')
 const { ngWords, unknownNumbers, sourcesOf } = await import('../server/flow/review.ts')
-const { createWork, appendMaterial, readReview, writeReview } = await import('../server/store/works.ts')
+const { createWork, appendMaterial, materialFile, readReview, writeReview } = await import('../server/store/works.ts')
 const { PRIVATE } = await import('../server/infra/config.ts')
 
 let studio: InstanceType<typeof Studio>
@@ -355,12 +355,28 @@ test('話した記録とプロットに無い数字を、原稿の段落に出�
   const w = createWork('note')
   appendMaterial(w.id, 'plot', '重さは２４０gで、1,000円だった。https://example.com/999')
   assert.deepEqual(unknownNumbers(w, '240gの台を 1000円で買い、30分使った。![図](assets/20260101.png)'), ['30'])
+  // 記録の見出しの時刻は数えない (テストを動かした時刻の分が 30 でも落ちない)
+  writeFileSync(materialFile(w.id), readFileSync(materialFile(w.id), 'utf8') + '\n## 2026-12-10 09:30（プロット）\n')
+  assert.deepEqual(unknownNumbers(w, '30分使った'), ['30'])
 })
 
 test('原案の ng に「〜: 〜」と書かれて YAML で対応表になっても、1 行の文字列として読む', async () => {
   const { ngOf } = await import('../shared/types.ts')
   const ng = ngOf({ ng: [{ 答えが出るまで伏せる: '同僚の名前' } as any, '『MOSH 2.0』'] })
   assert.deepEqual(ng, ['答えが出るまで伏せる: 同僚の名前', '『MOSH 2.0』'])
+})
+
+test('話者が画面で公開に切り替えた発表は、Claude の案が社内でも、プロットを決めたあと公開のまま', async () => {
+  const id = await made('talk')
+  writeProposals(id, (p) => {
+    p.plots = [{ reader: { who: 'x' }, question: 'q', opening: 'o', move: { before: 'b', event: 'e', after: 'a' }, ending: 'e' }]
+    p.scope = 'internal'
+  })
+  await studio.press(id, 'set-scope', { scope: 'public' })
+  assert.equal(readProposals(id).proposals.scope, 'public')
+  writeProposals(id, (p) => (p.scope = 'internal'))
+  await studio.press(id, 'decide-plot', { decided: { plot: readProposals(id).proposals.plots![0] } })
+  assert.equal(readWork(id).work.decided.scope, 'public')
 })
 
 test('原案で外に出さないと決めた言い方が原稿に残っていると、公開の準備に進めない', async () => {

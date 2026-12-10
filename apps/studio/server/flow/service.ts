@@ -860,7 +860,8 @@ export class Studio {
         w.decided.plot = needPlot(d.plot)
         if (w.kind === 'talk') {
           w.decided.event = { ...w.decided.event, ...(d.event ?? proposals.event) }
-          const scope = d.scope ?? proposals.scope
+          // 話者が画面で選んだ公開範囲を、Claude の案で上書きしない (2026-12 に、公開へ切り替えたのにプロットを決めたら社内に戻った)
+          const scope = d.scope ?? (w.decided.scope ? undefined : proposals.scope)
           if (scope) w.decided.scope = scope === 'public' ? 'public' : 'internal'
           const name = sanitizeDir(String(payload.talkDir ?? proposals.talkDir ?? '') || `${(w.decided.event?.date || today()).replace(/-/g, '_')}_${w.id}`)
           w.talk = { ...w.talk, dir: w.talk?.dir ?? name }
@@ -1043,6 +1044,9 @@ export class Studio {
         theSite().refresh()
       } catch {}
     }
+    writeProposals(id, (p) => {
+      if (p.scope !== undefined) p.scope = scope
+    })
     appendChat(id, { role: 'system', text: scope === 'public' ? '公開する発表にしました（フォルダを talks/ に移しました）' : '社内の発表にしました', tone: 'step' })
     this.notify(id)
   }

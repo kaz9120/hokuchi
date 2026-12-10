@@ -29,7 +29,7 @@ function phaseOf(work: Work, step: Step | 'shipped'): Phase {
       return {
         dir: 'shaping-ideas',
         file: 'plot',
-        todo: `下の原案から、この${make}のプロットを proposals.yaml の plots に書く。1 つも立たなければ plots を空にして、足りない話を asks に書く${work.kind === 'talk' ? '。場・日付・持ち時間を event に、公開か社内かを scope に、フォルダの名前 (YYYY_MM_DD_タグ_演題) を talkDir に書く' : ''}`,
+        todo: `下の原案から、この${make}のプロットを proposals.yaml の plots に書く。1 つも立たなければ plots を空にして、足りない話を asks に書く${work.kind === 'talk' ? '。場・日付・持ち時間を event に、公開か社内かを scope に (話者が画面で選んでいれば、その値のまま)、フォルダの名前 (YYYY_MM_DD_タグ_演題) を talkDir に書く' : ''}`,
       }
     case 'draft':
       if (work.revising) return { dir: 'writing-note', file: 'add', todo: `公開済みの記事 (${note}/index.md) に追記する。公開した本文は書き換えない` }

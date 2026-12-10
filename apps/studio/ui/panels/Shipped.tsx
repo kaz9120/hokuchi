@@ -1,5 +1,5 @@
 // 出した後の面。出したものへの行き先、知らせる (予告編)、原案に戻す話、防ぎたいことの案、変更の記録
-import { Check, ExternalLink, GitCommitHorizontal, Presentation, Upload } from 'lucide-react'
+import { Check, ExternalLink, GitCommitHorizontal, MonitorPlay, Presentation, Upload } from 'lucide-react'
 import { Button } from 'takibi-design-system'
 import { Made } from './Made'
 import { PreventForm } from './PreventForm'
@@ -32,12 +32,19 @@ export function Shipped({ ctx }: { ctx: WorkCtx }) {
             slides.y-kaz.com で開く
           </LinkButton>
         )}
-        {/* 公開したあとも、同じ資料でまた話せるように。サイトの公開用の画面には発表者ビューが無いので、手元の開発サーバを開く */}
+        {/* 公開したあとも、同じ資料でまた話せるように。発表者ビューは、同じサイトで開いたスライドの窓とだけ連動する (BroadcastChannel)。
+            slides.y-kaz.com の公開用の画面とは連動しないので、映すスライドも手元のサイトから開く */}
         {w.kind === 'talk' && ctx.view.talk?.stageUrl && (
-          <LinkButton variant="secondary" href={`${ctx.view.talk.stageUrl}?presenter`}>
-            <Presentation aria-hidden />
-            発表者ビュー
-          </LinkButton>
+          <>
+            <LinkButton variant="secondary" href={ctx.view.talk.stageUrl}>
+              <MonitorPlay aria-hidden />
+              スライドを映す
+            </LinkButton>
+            <LinkButton variant="secondary" href={`${ctx.view.talk.stageUrl}?presenter`}>
+              <Presentation aria-hidden />
+              発表者ビュー
+            </LinkButton>
+          </>
         )}
         {w.kind === 'note' && (
           <Button variant="ghost" onClick={() => void ctx.press('revise')}>
@@ -50,6 +57,9 @@ export function Shipped({ ctx }: { ctx: WorkCtx }) {
           </Button>
         )}
       </div>
+      {w.kind === 'talk' && ctx.view.talk?.stageUrl && (
+        <p className="text-sm text-fg-muted">「スライドを映す」の窓をプロジェクターに出して f で全画面にします。発表者ビューと送りが連動します (スライドの窓で p を押しても開けます)。</p>
+      )}
       {w.kind === 'trailer' && w.decided.trailer && <p className="rounded-lg border border-line-subtle bg-surface-raised p-4 whitespace-pre-wrap text-fg">{w.decided.trailer.text}</p>}
       <Made ctx={ctx} />
       {back.length > 0 && (

@@ -13,13 +13,14 @@ import { PlotFix } from './PlotFix'
 export function NoteDraft({ ctx }: { ctx: WorkCtx }) {
   const note = ctx.view.note
   if (!note) return null
-  const errors = note.findings.filter((f) => f.level !== 'info').length
+  const ng = note.findings.filter((f) => f.rule === 'ng').length
+  const errors = note.findings.filter((f) => f.level !== 'info' && f.rule !== 'ng').length
   return (
     <Frame
       ctx={ctx}
       title="原稿"
       lead={ctx.view.revising ? '公開した本文は書き換えず、最後に追記します' : '初稿は、プロットだけから書いています。足したい話があれば、会話で話してください'}
-      footer={<Advance ctx={ctx} action="to-publish" label={ctx.view.revising ? '追記を公開する' : '公開の準備へ'} disabled={!note.blocks.length} hint={note.blocks.length ? `${note.total}字${errors ? `・lint の指摘 ${errors}件` : ''}` : undefined} />}
+      footer={<Advance ctx={ctx} action="to-publish" label={ctx.view.revising ? '追記を公開する' : '公開の準備へ'} disabled={!note.blocks.length || ng > 0} hint={note.blocks.length ? `${note.total}字${ng ? `・外に出さない言い方が ${ng}か所に残っています` : ''}${errors ? `・lint の指摘 ${errors}件` : ''}` : undefined} />}
     >
       {ctx.view.work.decided.plot && <PlotCard plot={ctx.view.work.decided.plot} />}
       <PlotFix ctx={ctx} />

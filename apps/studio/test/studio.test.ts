@@ -363,6 +363,18 @@ test('原案の ng に「〜: 〜」と書かれて YAML で対応表になっ�
   assert.deepEqual(ng, ['答えが出るまで伏せる: 同僚の名前', '『MOSH 2.0』'])
 })
 
+test('原案で外に出さないと決めた言い方が原稿に残っていると、公開の準備に進めない', async () => {
+  const id = await made('note')
+  updateWork(id, (w) => {
+    w.step = 'draft'
+    w.note = { slug: 'ng-gate' }
+    w.decided.genan = { view: 'x', stories: [], ng: ['答えが出るまで伏せる: 『yatai』'] }
+  })
+  mkdirSync(join(root, 'private', 'notes', 'ng-gate'), { recursive: true })
+  writeFileSync(join(root, 'private', 'notes', 'ng-gate', 'index.md'), '---\ntitle: t\n---\n\nyatai で仕事を進めています。\n')
+  await assert.rejects(() => studio.press(id, 'to-publish'), /外に出さないと決めた言い方/)
+})
+
 test('原案の入れたい話は、プロットを立てる段に見出しで渡り、原稿の段には渡らない', () => {
   const w = createWork('note')
   w.decided.genan = { view: 'x', stories: [], wants: ['IT 業界への当たりが変わったヘビーな 1 年'] }

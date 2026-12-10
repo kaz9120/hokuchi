@@ -7,7 +7,7 @@ import { promisify } from 'node:util'
 import YAML from 'yaml'
 import { refusal, REVIEWERS, stateOf, type Event, type Reviewer, type State } from '../../shared/flow.ts'
 import type { Anchor, Card, FileChange, Genan, HomeView, Kind, Neta, Plot, Prevent, Proposals, SeriesView, ShelfItem, Step, Trailer, Undelivered, Work, WorkView } from '../../shared/types.ts'
-import { KIND_LABEL, STEPS, STEP_LABEL, mergePlot } from '../../shared/types.ts'
+import { KIND_LABEL, STEPS, STEP_LABEL, mergePlot, wantsOf } from '../../shared/types.ts'
 import { NOTES_CLI, PRIVATE, SITE_BUILD, SLIDES_URL, WRANGLER, gitRoot, places, repoRoot } from '../infra/config.ts'
 import { conflict, invalid } from '../infra/errors.ts'
 import { readText, writeText, yamlText } from '../infra/files.ts'
@@ -604,6 +604,11 @@ export class Studio {
     const refused = refuseAction(work, action, busy || this.reviews.has(id), readProposals(id).proposals)
     if (refused) throw conflict(refused)
     if (adv && adv.action === action) {
+      // 外に出さないと決めた言い方が残っている原稿は、公開の準備に進めない。画面の error だけだと、ほかの lint の指摘に紛れて進めてしまう
+      if (action === 'to-publish' && work.note?.slug) {
+        const left = ngWords(work, readText(draftFile(work.note.slug)) ?? '')
+        if (left.length) throw conflict(`原案で外に出さないと決めた言い方が原稿に残っています (${left.map((w) => `「${w}」`).join('・')})。直すか、原案の「外に出さない範囲」を変えてから進めてください`)
+      }
       return this.advance(work, adv.to, adv.prompt, payload)
     }
     switch (action) {
@@ -615,7 +620,9 @@ export class Studio {
       case 'choose-findings': {
         const review = readReview(id)!
         const take = review.findings.filter((f) => (payload.take ?? []).includes(f.id)).map((f) => f.id)
-        const prompt = takenText(review, take)
+        // 指摘に合わせて削ると、入れたいと言った話まで消える (2026-12 に、結びを 1 文にまとめて来年の意気込みが消えた)。直したあとに照らすよう、一緒に渡す
+        const wants = wantsOf(work.decided.genan)
+        const prompt = takenText(review, take) + (wants.length ? `\n\n直したあと、話者が入れたいと言った次の話が、まだ本文にあるかを確かめる。消えていたら戻す。\n${wants.map((w) => `- ${w}`).join('\n')}` : '')
         closeReview(id, take)
         appendChat(id, { role: 'system', text: take.length ? `${review.findings.length} 件の指摘から ${take.length} 件を直します` : `${review.findings.length} 件の指摘をすべて見送りました`, tone: 'step' })
         // 直しは新しいセッションで頼む。前の原稿や取り消した指示を引きずらないように、いまの中身と採った指摘だけを渡す

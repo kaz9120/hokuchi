@@ -1,0 +1,141 @@
+{
+  "id": 197802402,
+  "key": "n8786ab688721",
+  "slug": "slug-n8786ab688721",
+  "type": "TextNote",
+  "status": "published",
+  "format": "4.0",
+  "name": "ありがとう、LINE Developer Community！",
+  "description": "",
+  "body": "<p name=\"cca7e0e9-87f4-4555-abe8-b1f47e8832bf\" id=\"cca7e0e9-87f4-4555-abe8-b1f47e8832bf\">LINE Developer Community は LINE API で開発する人たちのコミュニティです。2019年に当時のLINE株式会社の呼びかけで始まり、7年間で400回近いイベントを開催してきました。</p><p name=\"dff8789f-661f-4507-a769-037ec7a4a142\" id=\"dff8789f-661f-4507-a769-037ec7a4a142\">そのコミュニティへのLINEヤフー株式会社の運営支援が、2026 年末で終わります。</p><figure name=\"a21a3b71-5b38-403a-b252-2a0c5214cf0e\" id=\"a21a3b71-5b38-403a-b252-2a0c5214cf0e\" data-src=\"https://developers.line.biz/ja/news/2026/11/18/line-developer-community-support-in-japan-will-end/\" data-identifier=\"null\" embedded-service=\"external-article\" embedded-content-key=\"embc66a53142c09\"> \n<a href=\"https://developers.line.biz/ja/news/2026/11/18/line-developer-community-support-in-japan-will-end/\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong>\n日本におけるLINE Developer Communityへの運営支援終了のお知らせ\n</strong>\n<em>\nこのたび、LINEヤフー株式会社は、2026年末をもって日本における「LINE Developer Community」へ\n</em>\n<em>\ndevelopers.line.biz\n</em>\n</a><a href=\"https://developers.line.biz/ja/news/2026/11/18/line-developer-community-support-in-japan-will-end/\" rel=\"nofollow noopener\" target=\"_blank\"></a>\n\n \n</figure><p name=\"4e004a19-e934-45d2-8117-2e045b1d38ef\" id=\"4e004a19-e934-45d2-8117-2e045b1d38ef\">同時に、運営の中心だったLINE API Expertの認定制度も終わります。</p><figure name=\"007a7e5d-0874-4052-abff-b4f0c2cd6d3d\" id=\"007a7e5d-0874-4052-abff-b4f0c2cd6d3d\" data-src=\"https://developers.line.biz/ja/news/2026/10/15/line-api-expert-program-in-japan-will-be-discontinued/\" data-identifier=\"null\" embedded-service=\"external-article\" embedded-content-key=\"emb553d81fabdb3\"> \n<a href=\"https://developers.line.biz/ja/news/2026/10/15/line-api-expert-program-in-japan-will-be-discontinued/\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong>\n日本におけるLINE API Expert制度終了のお知らせ\n</strong>\n<em>\n日本におけるLINE API Expert、およびLINE API Platform Evangelistの制度は、現在任\n</em>\n<em>\ndevelopers.line.biz\n</em>\n</a><a href=\"https://developers.line.biz/ja/news/2026/10/15/line-api-expert-program-in-japan-will-be-discontinued/\" rel=\"nofollow noopener\" target=\"_blank\"></a>\n\n \n</figure><p name=\"334598ff-e200-4925-998a-302e729d680d\" id=\"334598ff-e200-4925-998a-302e729d680d\">私は 2020 年に参加者としてこのコミュニティに来て、登壇し、会場スポンサーをしたりイベントを企画して、2026 年からは LINE API Platform Evangelist として主要な運営メンバーになりました。</p><figure name=\"400801bb-4a38-4706-a17d-604d7a4cf1ab\" id=\"400801bb-4a38-4706-a17d-604d7a4cf1ab\" data-src=\"https://note.com/kyamamoto9120/n/nfd82304e4849\" data-identifier=\"nfd82304e4849\" embedded-service=\"note\" embedded-content-key=\"embdc77e18692fa\">\n</figure><p name=\"ad18de88-3609-40a8-a4f5-7e686ee65cab\" id=\"ad18de88-3609-40a8-a4f5-7e686ee65cab\">支援が終わるいま、この 6 年の思い出とお礼を書いておきます。</p><h2 name=\"10654738-8050-4ba8-bf06-b97f6ab05ef4\" id=\"10654738-8050-4ba8-bf06-b97f6ab05ef4\">教わりに来ていた</h2><p name=\"0aa2cb29-5ca2-4735-8d17-76b928de5fc0\" id=\"0aa2cb29-5ca2-4735-8d17-76b928de5fc0\">仕事で LINE API を使うことになったのをきっかけに、情報のキャッチアップのために LINE Developer Community に参加し始めました。2020 年に申し込んだイベントは11回。そのうち2回はLT発表していました。</p><p name=\"9fd57fa9-6631-45a4-bc2c-bb759c4ddf9d\" id=\"9fd57fa9-6631-45a4-bc2c-bb759c4ddf9d\">発表の題材は、妻の誕生日に開発した LINE で遊ぶ謎解きゲームです。</p><figure name=\"7423c8c5-fef1-43d6-af4b-27d4081130cc\" id=\"7423c8c5-fef1-43d6-af4b-27d4081130cc\" data-src=\"https://qiita.com/kyamamoto9120/items/433c996ef4656825a7e1\" data-identifier=\"null\" embedded-service=\"external-article\" embedded-content-key=\"emb0c4a752f2951\"> \n<a href=\"https://qiita.com/kyamamoto9120/items/433c996ef4656825a7e1\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong>\n妻の誕生日にLINE BotとLIFFを使って謎解きアプリを作った話 - Qiita\n</strong>\n<em>\nはじめに 妻はリアル謎解きゲームが趣味なのですが、今年は新型コロナウイルスの影響で公演への参加が出来ていませんでした。 そ\n</em>\n<em>\nqiita.com\n</em>\n</a><a href=\"https://qiita.com/kyamamoto9120/items/433c996ef4656825a7e1\" rel=\"nofollow noopener\" target=\"_blank\"></a>\n\n \n</figure><p name=\"3e6f286c-81a0-435e-a379-cac716f46890\" id=\"3e6f286c-81a0-435e-a379-cac716f46890\">当時はコロナ禍で趣味のリアル脱出ゲーム公演に行けておらず、自宅で楽しめないかと開発していました。Messaging API や LIFF の機能をふんだんに使っており、コミュニティに参加しながら LINE API を学ぶことができていました。</p><h2 name=\"8f519036-2d02-4341-a398-58822bc22ff1\" id=\"8f519036-2d02-4341-a398-58822bc22ff1\">返す番が来た</h2><p name=\"ac97de49-0719-4847-a394-73cabde5dd9f\" id=\"ac97de49-0719-4847-a394-73cabde5dd9f\">思い出深いのは2023年10月のLINE API Products Meetup #2です。当時在籍していたユニークビジョン株式会社の、LINE を使ったキャンペーンシステムの話をしました。</p><figure name=\"6c18c9bf-479a-48d9-b7d5-23554e7897f0\" id=\"6c18c9bf-479a-48d9-b7d5-23554e7897f0\" data-src=\"https://linedevelopercommunity.connpass.com/event/298276/\" data-identifier=\"null\" embedded-service=\"external-article\" embedded-content-key=\"embcf25cc05aff4\"> \n<a href=\"https://linedevelopercommunity.connpass.com/event/298276/\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong>\nLINE API Products Meetup #2 (2023/10/31 19:30〜)\n</strong>\n<em>\n※会場はスクランブル交差点と反対方面のため   JRは新南口、地下鉄はC2出口を利用をオススメします！  🍺ご用意します！\n</em>\n<em>\nlinedevelopercommunity.connpass.com\n</em>\n</a><a href=\"https://linedevelopercommunity.connpass.com/event/298276/\" rel=\"nofollow noopener\" target=\"_blank\"></a>\n\n \n</figure><p name=\"24c6c569-449e-46c0-916a-dc3aa1a10468\" id=\"24c6c569-449e-46c0-916a-dc3aa1a10468\">このプロダクトを開発するために参加し始めたのが、3年で事例としてプロダクトの紹介ができるようになりました。</p><p name=\"c3a2bd70-4b9d-481a-b14e-608de562bffe\" id=\"c3a2bd70-4b9d-481a-b14e-608de562bffe\">会場にはこのプロダクトを実際に使ってくださっている方もいたり、関心を持ってプロダクトについて質問してくださる方もおりました。実運用上のノウハウの紹介などもしており、一つ恩返しができた気持ちになりました。</p><figure name=\"7a45d35f-918b-4892-a535-1fc4166bca06\" id=\"7a45d35f-918b-4892-a535-1fc4166bca06\" data-src=\"https://youtu.be/6CcLW3n3PbE?si=jecGawivVuhFtgDw\" data-identifier=\"null\" embedded-service=\"youtube\" embedded-content-key=\"emb0d06a4596b69\">  </figure><p name=\"7d5a5b69-5177-401c-9f35-1984a2421d18\" id=\"7d5a5b69-5177-401c-9f35-1984a2421d18\">この頃からユニークビジョンを会場に使ってもらうことが増えました。2024 年には LINE API Expert になり、企画する側に回りました。学ばせてもらった分、コミュニティへ還元していく時期でした。</p><h2 name=\"9bcc04db-979c-456d-86e1-1e5bd9cf4a13\" id=\"9bcc04db-979c-456d-86e1-1e5bd9cf4a13\">感謝を伝えた</h2><p name=\"80e7d6ce-722c-48df-aa98-f485d3d28f58\" id=\"80e7d6ce-722c-48df-aa98-f485d3d28f58\">2025年4月には300回記念として、クローズドなイベントを開催しました。</p><figure name=\"0e7d1327-6280-4e25-8eeb-6863ce731c39\" id=\"0e7d1327-6280-4e25-8eeb-6863ce731c39\"><img src=\"https://assets.st-note.com/img/1797414503-KPdAXhcNlYCG8v1wFOTkaHbx.png\" alt=\"\" width=\"620\" height=\"350\"><figcaption>後に一緒に LINE API Platform Evangelist として運営する内西さん</figcaption></figure><p name=\"7997c2e6-0ec7-4a32-ab7c-dad7772f2180\" id=\"7997c2e6-0ec7-4a32-ab7c-dad7772f2180\">この日はLINEヤフー株式会社の方々と幅広くお話しをする貴重な機会になりました。和気あいあいとした雰囲気で、これまでの300回の思い出を振り返りつつ、API のヘビーユーザーとして機能の要望も出させてもらいました。</p><p name=\"0279ade1-6007-4fc7-a857-d7ff992bd4cb\" id=\"0279ade1-6007-4fc7-a857-d7ff992bd4cb\">プラットフォームとコミュニティを支えてくださる皆さまに日頃の感謝を伝えられたのは良い思い出です。とても楽しかったです！</p><h2 name=\"faa6a2d5-9c68-4b76-b988-c89ca4a0009d\" id=\"faa6a2d5-9c68-4b76-b988-c89ca4a0009d\">LINE で何ができるかを考えるのが楽しい</h2><p name=\"e379aa3c-390f-470c-9e19-1c859f788189\" id=\"e379aa3c-390f-470c-9e19-1c859f788189\">6年間でいちばん好きなイベントは2025年10月に開催した事例から学ぶ勉強会です。</p><figure name=\"9c06a3f8-547a-4a3e-bdf8-3c20ecf1f41a\" id=\"9c06a3f8-547a-4a3e-bdf8-3c20ecf1f41a\" data-src=\"https://linedevelopercommunity.connpass.com/event/371941/\" data-identifier=\"null\" embedded-service=\"external-article\" embedded-content-key=\"emb2db44f39013c\"> \n<a href=\"https://linedevelopercommunity.connpass.com/event/371941/\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong>\n生成AI×LINEミニアプリ実践編 AIエンジニア×Expertに学ぶサービス開発事例 (2025/10/28 20:00〜)\n</strong>\n<em>\n## イベント概要📝  LINE Bot、LINEミニアプリとAIの活用術  AI エンジニアの Yongtae Hwan\n</em>\n<em>\nlinedevelopercommunity.connpass.com\n</em>\n</a><a href=\"https://linedevelopercommunity.connpass.com/event/371941/\" rel=\"nofollow noopener\" target=\"_blank\"></a>\n\n \n</figure><p name=\"fbd66304-84be-4133-af1f-f0a2f7b813ea\" id=\"fbd66304-84be-4133-af1f-f0a2f7b813ea\">個人開発のサービスを題材に、サービスのコンセプト紹介、LINE API の使い方、実装の 3 段で紹介する回です。それまでのイベントは機能の解説が中心になりがちでしたが、この会では「どんな体験を作りたくてこの機能を使うのか」に着目してお話しできたのが楽しかったです！</p><p name=\"0aa395ed-003e-459f-b71f-29bee4cf41ad\" id=\"0aa395ed-003e-459f-b71f-29bee4cf41ad\">シリーズ化したかったのですが1回しか開催できず残念ですが、大好きなイベントでした。</p><p name=\"44e354c3-9cf6-40ca-8f37-c9d2b52497af\" id=\"44e354c3-9cf6-40ca-8f37-c9d2b52497af\">2026年5月には LINE を LLM のフロントエンドとして使うイベントを開催しました。AI時代だからこそ、表現力優れたチャットUIを持ち多くのユーザーを抱えるLINEプラットフォームの可能性は大きいと感じての企画でした。</p><figure name=\"b13be1a5-5ab6-45dc-9b18-047a07477332\" id=\"b13be1a5-5ab6-45dc-9b18-047a07477332\" data-src=\"https://linedevelopercommunity.connpass.com/event/392807/\" data-identifier=\"null\" embedded-service=\"external-article\" embedded-content-key=\"emb813aec46206c\"> \n<a href=\"https://linedevelopercommunity.connpass.com/event/392807/\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong>\nLINEからAIエージェントを操る ─ LINE × Claude Code / OpenClaw (2026/05/29 19:30〜)\n</strong>\n<em>\n# LINE × AIエージェント入門 ─ LINEを「パーソナルなAIのインターフェース」として使いこなそう  Chat\n</em>\n<em>\nlinedevelopercommunity.connpass.com\n</em>\n</a><a href=\"https://linedevelopercommunity.connpass.com/event/392807/\" rel=\"nofollow noopener\" target=\"_blank\"></a>\n\n \n</figure><p name=\"09baa888-1100-49d1-9c81-51e4a3088882\" id=\"09baa888-1100-49d1-9c81-51e4a3088882\">いまはアイデアも含めて、LINE のプラットフォームで何ができるかを考えるのが楽しいです。可能性を強く感じていますし、愛もあるのかもしれません。仕事の道具として触り始めたものに、6 年かけてそう言えるようになりました。このコミュニティのおかげです。</p><h2 name=\"003fe6dc-975f-480b-8a4c-f6b5c8676323\" id=\"003fe6dc-975f-480b-8a4c-f6b5c8676323\">L-Developer Community として続ける</h2><p name=\"d621ee7a-9eca-4c4f-bdbb-1760d62e9cb3\" id=\"d621ee7a-9eca-4c4f-bdbb-1760d62e9cb3\">認定制度も支援もなくなると決まったとき、最初は畳むしかないと思いました。それでも、7,800 人いるコミュニティを何の努力もせずに潰すのはあまりにももったいないと思いました。</p><p name=\"15741b57-865d-47bf-a88b-572e2c17e992\" id=\"15741b57-865d-47bf-a88b-572e2c17e992\">コミュニティは、名前を L-Developer Community に変えて続けます。connpass のグループも Discord のサーバーもそのまま引き継ぎます。</p><figure name=\"29cc9998-d47b-4127-b3b3-413bb2123bfa\" id=\"29cc9998-d47b-4127-b3b3-413bb2123bfa\" data-src=\"https://note.com/linedc/n/ndda490783fce\" data-identifier=\"ndda490783fce\" embedded-service=\"note\" embedded-content-key=\"emba82151da46c6\">\n</figure><p name=\"c2902ef4-78b9-4913-b100-dd1e1613cad9\" id=\"c2902ef4-78b9-4913-b100-dd1e1613cad9\">これ以上大きくなることはまずないと思います。それでも受け皿として残っていれば、ここを土台に何かしたい人が現れたときに支えることができると考えています。</p><p name=\"90889cc9-f406-4949-95cd-d9a43e773826\" id=\"90889cc9-f406-4949-95cd-d9a43e773826\">この想いは、先日のFindy感謝祭でもお話しさせていただきました。</p><figure name=\"4bd5b10a-082b-4bde-a136-86c8bd96efef\" id=\"4bd5b10a-082b-4bde-a136-86c8bd96efef\" data-src=\"https://slides.y-kaz.com/2026-12-10-findy/\" data-identifier=\"null\" embedded-service=\"external-article\" embedded-content-key=\"emb841482270ed2\"> \n<a href=\"https://slides.y-kaz.com/2026-12-10-findy/\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong>\nメンバー7,800人！7年続いたコミュニティのクローズに奔走した1年\n</strong>\n<em>\nLINE Developer Community への支援が終わると決まり、畳むしかないと思ったところから、L-Devel\n</em>\n<em>\nslides.y-kaz.com\n</em>\n</a><a href=\"https://slides.y-kaz.com/2026-12-10-findy/\" rel=\"nofollow noopener\" target=\"_blank\"></a>\n\n \n</figure><h2 name=\"9f5f1695-99cd-4783-b867-3b82dfe96dff\" id=\"9f5f1695-99cd-4783-b867-3b82dfe96dff\">ありがとうございました</h2><p name=\"aae4c3e9-565f-4743-8e3c-881f530eda6d\" id=\"aae4c3e9-565f-4743-8e3c-881f530eda6d\">LINEヤフー株式会社のみなさん、7 年間コミュニティを支えてくださってありがとうございました！</p><p name=\"675bf1af-a555-4b9b-88e8-f373a4cdb03e\" id=\"675bf1af-a555-4b9b-88e8-f373a4cdb03e\">前田さん、立花さん、LINE API Platform Evangelist と LINE API Expert のみなさん。一緒に走ってくれてありがとうございました！</p><p name=\"99109d78-76c9-454a-bb29-bb1084eee559\" id=\"99109d78-76c9-454a-bb29-bb1084eee559\">これまでイベントに参加してくれた方、登壇してくれた方、会場を貸してくださった方々。日々たくさんの学びと刺激をくれて本当にありがとうございました！</p><p name=\"44860124-b812-4b65-9551-19c723f189d4\" id=\"44860124-b812-4b65-9551-19c723f189d4\">LINE Developer Community のラストイベントは来週に予定されています。</p><figure name=\"545ee5b0-6b4f-4ff9-893e-5ae616f66712\" id=\"545ee5b0-6b4f-4ff9-893e-5ae616f66712\" data-src=\"https://linedevelopercommunity.connpass.com/event/414802/\" data-identifier=\"null\" embedded-service=\"external-article\" embedded-content-key=\"emb8ab1efc80b16\"> \n<a href=\"https://linedevelopercommunity.connpass.com/event/414802/\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong>\n【ラストイベント】ありがとう！LINE Developer Community！【LT枠増枠！】 (2026/12/23 19:00〜)\n</strong>\n<em>\n## ✨ イベント概要  2019年に始まった LINE Developer Community（LINE DC）は、20\n</em>\n<em>\nlinedevelopercommunity.connpass.com\n</em>\n</a><a href=\"https://linedevelopercommunity.connpass.com/event/414802/\" rel=\"nofollow noopener\" target=\"_blank\"></a>\n\n \n</figure><p name=\"454545f0-cb8a-4a60-a307-701081003bc5\" id=\"454545f0-cb8a-4a60-a307-701081003bc5\">楽しく思い出を語り合って、LINEプラットフォームの可能性を語り合って、新しいコミュニティに思いを馳せて、締めくくれたらなと思います。</p><p name=\"bbbfb0ad-721b-4c70-acb6-4da4ec61bba7\" id=\"bbbfb0ad-721b-4c70-acb6-4da4ec61bba7\">ありがとう、LINE Developer Community！</p>",
+  "separator": null,
+  "publish_at": "2026-12-16T19:12:07.000+09:00",
+  "created_at": "2026-12-16T18:28:33.000+09:00",
+  "note_url": "https://note.com/kyamamoto9120/n/n8786ab688721",
+  "price": 0,
+  "is_limited": false,
+  "is_trial": false,
+  "eyecatch": "https://assets.st-note.com/production/uploads/images/350666631/rectangle_large_type_2_d54cb21f5302b7d672f8e45c594aeeb4.png?fit=bounds&quality=85&width=1280",
+  "eyecatch_alt": "見出し画像",
+  "eyecatch_width": 1920,
+  "eyecatch_height": 1005,
+  "hashtags": [],
+  "pictures": [
+    {
+      "caption": null,
+      "key": "1797414503-KPdAXhcNlYCG8v1wFOTkaHbx",
+      "url": "https://assets.st-note.com/img/1797414503-KPdAXhcNlYCG8v1wFOTkaHbx.png",
+      "thumbnail_url": "https://assets.st-note.com/img/1797414503-KPdAXhcNlYCG8v1wFOTkaHbx.png",
+      "alt": "画像1",
+      "width": null,
+      "height": null,
+      "index": 0
+    }
+  ],
+  "embedded_contents": [
+    {
+      "key": "embc66a53142c09",
+      "url": "https://developers.line.biz/ja/news/2026/11/18/line-developer-community-support-in-japan-will-end/",
+      "service": "external-article",
+      "identifier": null,
+      "caption": null,
+      "html_for_embed": "<span><div class=\"external-article-widget\">\n<a href=\"https://developers.line.biz/ja/news/2026/11/18/line-developer-community-support-in-japan-will-end/\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong class=\"external-article-widget-title\">\n日本におけるLINE Developer Communityへの運営支援終了のお知らせ\n</strong>\n<em class=\"external-article-widget-description\">\nこのたび、LINEヤフー株式会社は、2026年末をもって日本における「LINE Developer Community」へ\n</em>\n<em class=\"external-article-widget-url\">\ndevelopers.line.biz\n</em>\n</a><a class=\"external-article-widget-image\" href=\"https://developers.line.biz/ja/news/2026/11/18/line-developer-community-support-in-japan-will-end/\" rel=\"nofollow noopener\" style=\"background-image: url('https://assets.st-note.com/production/uploads/ext/74745661ac84baa5d2caf8152fbe6fa034596a348467d9777b25b08e05d7.jpeg?x-type=ogp');\" target=\"_blank\"></a>\n\n</div>\n</span>",
+      "html_for_display": null
+    },
+    {
+      "key": "emb553d81fabdb3",
+      "url": "https://developers.line.biz/ja/news/2026/10/15/line-api-expert-program-in-japan-will-be-discontinued/",
+      "service": "external-article",
+      "identifier": null,
+      "caption": null,
+      "html_for_embed": "<span><div class=\"external-article-widget\">\n<a href=\"https://developers.line.biz/ja/news/2026/10/15/line-api-expert-program-in-japan-will-be-discontinued/\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong class=\"external-article-widget-title\">\n日本におけるLINE API Expert制度終了のお知らせ\n</strong>\n<em class=\"external-article-widget-description\">\n日本におけるLINE API Expert、およびLINE API Platform Evangelistの制度は、現在任\n</em>\n<em class=\"external-article-widget-url\">\ndevelopers.line.biz\n</em>\n</a><a class=\"external-article-widget-image\" href=\"https://developers.line.biz/ja/news/2026/10/15/line-api-expert-program-in-japan-will-be-discontinued/\" rel=\"nofollow noopener\" style=\"background-image: url('https://assets.st-note.com/production/uploads/ext/4624823532d8aab7e097c53760d395b5d9a5a7ab6c54a6d42d3bf49f2bfb.jpeg?x-type=ogp');\" target=\"_blank\"></a>\n\n</div>\n</span>",
+      "html_for_display": null
+    },
+    {
+      "key": "embdc77e18692fa",
+      "url": "https://note.com/kyamamoto9120/n/nfd82304e4849",
+      "service": "note",
+      "identifier": "nfd82304e4849",
+      "caption": null,
+      "html_for_embed": "<iframe class=\"note-embed\" height=\"210\" scrolling=\"no\" src=\"https://note.com/embed/notes/nfd82304e4849\" style=\"border: 0; display: block; max-width: 99%; width: 494px; padding: 0px; margin: 10px 0px; position: static; visibility: visible;\"></iframe>\n",
+      "html_for_display": null
+    },
+    {
+      "key": "emb0c4a752f2951",
+      "url": "https://qiita.com/kyamamoto9120/items/433c996ef4656825a7e1",
+      "service": "external-article",
+      "identifier": null,
+      "caption": null,
+      "html_for_embed": "<span><div class=\"external-article-widget\">\n<a href=\"https://qiita.com/kyamamoto9120/items/433c996ef4656825a7e1\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong class=\"external-article-widget-title\">\n妻の誕生日にLINE BotとLIFFを使って謎解きアプリを作った話 - Qiita\n</strong>\n<em class=\"external-article-widget-description\">\nはじめに 妻はリアル謎解きゲームが趣味なのですが、今年は新型コロナウイルスの影響で公演への参加が出来ていませんでした。 そ\n</em>\n<em class=\"external-article-widget-url\">\nqiita.com\n</em>\n</a><a class=\"external-article-widget-image\" href=\"https://qiita.com/kyamamoto9120/items/433c996ef4656825a7e1\" rel=\"nofollow noopener\" style=\"background-image: url('https://assets.st-note.com/production/uploads/ext/30ce2efcc5f12b28c6eb5928ae461c815e4bb76c33fd337a5d831e0b2704.jpeg?x-type=ogp');\" target=\"_blank\"></a>\n\n</div>\n</span>",
+      "html_for_display": null
+    },
+    {
+      "key": "embcf25cc05aff4",
+      "url": "https://linedevelopercommunity.connpass.com/event/298276/",
+      "service": "external-article",
+      "identifier": null,
+      "caption": null,
+      "html_for_embed": "<span><div class=\"external-article-widget\">\n<a href=\"https://linedevelopercommunity.connpass.com/event/298276/\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong class=\"external-article-widget-title\">\nLINE API Products Meetup #2 (2023/10/31 19:30〜)\n</strong>\n<em class=\"external-article-widget-description\">\n※会場はスクランブル交差点と反対方面のため   JRは新南口、地下鉄はC2出口を利用をオススメします！  🍺ご用意します！\n</em>\n<em class=\"external-article-widget-url\">\nlinedevelopercommunity.connpass.com\n</em>\n</a><a class=\"external-article-widget-image\" href=\"https://linedevelopercommunity.connpass.com/event/298276/\" rel=\"nofollow noopener\" style=\"background-image: url('https://assets.st-note.com/production/uploads/ext/94739b2cb4658581f8e79a927090fd37f3f23e97b0ef50db2907b08dc233.png?x-type=ogp');\" target=\"_blank\"></a>\n\n</div>\n</span>",
+      "html_for_display": null
+    },
+    {
+      "key": "emb0d06a4596b69",
+      "url": "https://youtu.be/6CcLW3n3PbE?si=jecGawivVuhFtgDw",
+      "service": "youtube",
+      "identifier": null,
+      "caption": null,
+      "html_for_embed": "<span><div style=\"left: 0; width: 100%; height: 0; position: relative; padding-bottom: 56.25%;\"><iframe src=\"https://www.youtube.com/embed/6CcLW3n3PbE?rel=0\" style=\"top: 0; left: 0; width: 100%; height: 100%; position: absolute; border: 0;\" allowfullscreen scrolling=\"no\" allow=\"accelerometer *; clipboard-write *; encrypted-media *; gyroscope *; picture-in-picture *; web-share *;\" referrerpolicy=\"strict-origin\"></iframe></div></span>",
+      "html_for_display": null
+    },
+    {
+      "key": "emb2db44f39013c",
+      "url": "https://linedevelopercommunity.connpass.com/event/371941/",
+      "service": "external-article",
+      "identifier": null,
+      "caption": null,
+      "html_for_embed": "<span><div class=\"external-article-widget\">\n<a href=\"https://linedevelopercommunity.connpass.com/event/371941/\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong class=\"external-article-widget-title\">\n生成AI×LINEミニアプリ実践編 AIエンジニア×Expertに学ぶサービス開発事例 (2025/10/28 20:00〜)\n</strong>\n<em class=\"external-article-widget-description\">\n## イベント概要📝  LINE Bot、LINEミニアプリとAIの活用術  AI エンジニアの Yongtae Hwan\n</em>\n<em class=\"external-article-widget-url\">\nlinedevelopercommunity.connpass.com\n</em>\n</a><a class=\"external-article-widget-image\" href=\"https://linedevelopercommunity.connpass.com/event/371941/\" rel=\"nofollow noopener\" style=\"background-image: url('https://assets.st-note.com/production/uploads/ext/e245593067595d0b3a5a2482555820c479eb15811753d3af544a96560bba.png?x-type=ogp');\" target=\"_blank\"></a>\n\n</div>\n</span>",
+      "html_for_display": null
+    },
+    {
+      "key": "emb813aec46206c",
+      "url": "https://linedevelopercommunity.connpass.com/event/392807/",
+      "service": "external-article",
+      "identifier": null,
+      "caption": null,
+      "html_for_embed": "<span><div class=\"external-article-widget\">\n<a href=\"https://linedevelopercommunity.connpass.com/event/392807/\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong class=\"external-article-widget-title\">\nLINEからAIエージェントを操る ─ LINE × Claude Code / OpenClaw (2026/05/29 19:30〜)\n</strong>\n<em class=\"external-article-widget-description\">\n# LINE × AIエージェント入門 ─ LINEを「パーソナルなAIのインターフェース」として使いこなそう  Chat\n</em>\n<em class=\"external-article-widget-url\">\nlinedevelopercommunity.connpass.com\n</em>\n</a><a class=\"external-article-widget-image\" href=\"https://linedevelopercommunity.connpass.com/event/392807/\" rel=\"nofollow noopener\" style=\"background-image: url('https://assets.st-note.com/production/uploads/ext/3f676df628518834cc3d7f721f0c6e683711628dc44f7af7c13c78fc6aa8.png?x-type=ogp');\" target=\"_blank\"></a>\n\n</div>\n</span>",
+      "html_for_display": null
+    },
+    {
+      "key": "emba82151da46c6",
+      "url": "https://note.com/linedc/n/ndda490783fce",
+      "service": "note",
+      "identifier": "ndda490783fce",
+      "caption": null,
+      "html_for_embed": "<iframe class=\"note-embed\" height=\"210\" scrolling=\"no\" src=\"https://note.com/embed/notes/ndda490783fce\" style=\"border: 0; display: block; max-width: 99%; width: 494px; padding: 0px; margin: 10px 0px; position: static; visibility: visible;\"></iframe>\n",
+      "html_for_display": null
+    },
+    {
+      "key": "emb841482270ed2",
+      "url": "https://slides.y-kaz.com/2026-12-10-findy/",
+      "service": "external-article",
+      "identifier": null,
+      "caption": null,
+      "html_for_embed": "<span><div class=\"external-article-widget\">\n<a href=\"https://slides.y-kaz.com/2026-12-10-findy/\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong class=\"external-article-widget-title\">\nメンバー7,800人！7年続いたコミュニティのクローズに奔走した1年\n</strong>\n<em class=\"external-article-widget-description\">\nLINE Developer Community への支援が終わると決まり、畳むしかないと思ったところから、L-Devel\n</em>\n<em class=\"external-article-widget-url\">\nslides.y-kaz.com\n</em>\n</a><a class=\"external-article-widget-image\" href=\"https://slides.y-kaz.com/2026-12-10-findy/\" rel=\"nofollow noopener\" style=\"background-image: url('https://assets.st-note.com/production/uploads/ext/ca43a1741e84175b74615b5c9d22ba7b903ebb710c9c28e517073df9f322.png?x-type=ogp');\" target=\"_blank\"></a>\n\n</div>\n</span>",
+      "html_for_display": null
+    },
+    {
+      "key": "emb8ab1efc80b16",
+      "url": "https://linedevelopercommunity.connpass.com/event/414802/",
+      "service": "external-article",
+      "identifier": null,
+      "caption": null,
+      "html_for_embed": "<span><div class=\"external-article-widget\">\n<a href=\"https://linedevelopercommunity.connpass.com/event/414802/\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong class=\"external-article-widget-title\">\n【ラストイベント】ありがとう！LINE Developer Community！【LT枠増枠！】 (2026/12/23 19:00〜)\n</strong>\n<em class=\"external-article-widget-description\">\n## ✨ イベント概要  2019年に始まった LINE Developer Community（LINE DC）は、20\n</em>\n<em class=\"external-article-widget-url\">\nlinedevelopercommunity.connpass.com\n</em>\n</a><a class=\"external-article-widget-image\" href=\"https://linedevelopercommunity.connpass.com/event/414802/\" rel=\"nofollow noopener\" style=\"background-image: url('https://assets.st-note.com/production/uploads/ext/4ee8024c483ed9dd1f94c83489dc0805ee8a91da701ddd43841732a416a3.png?x-type=ogp');\" target=\"_blank\"></a>\n\n</div>\n</span>",
+      "html_for_display": null
+    }
+  ],
+  "user": {
+    "urlname": "kyamamoto9120",
+    "nickname": "山本一将｜焚き火を愛するエンジニア"
+  },
+  "_fetched_at": "2026-12-16T10:26:03.311Z"
+}

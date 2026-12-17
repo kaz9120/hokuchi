@@ -41,7 +41,7 @@ const { readWork, readChat, readProposals, appendRun, workFile, updateWork, writ
 const { TABLE, STATES, EVENTS, refusal, stateOf } = await import('../shared/flow.ts')
 const { readDesign, addPrevent, editPrevent } = await import('../server/store/design.ts')
 const { saveSeries } = await import('../server/store/series.ts')
-const { ngWords, unknownNumbers, sourcesOf } = await import('../server/flow/review.ts')
+const { ngWords, unknownNumbers, unsaidVoice, sourcesOf } = await import('../server/flow/review.ts')
 const { createWork, appendMaterial, materialFile, readReview, writeReview } = await import('../server/store/works.ts')
 const { PRIVATE } = await import('../server/infra/config.ts')
 
@@ -358,6 +358,13 @@ test('話した記録とプロットに無い数字を、原稿の段落に出�
   // 記録の見出しの時刻は数えない (テストを動かした時刻の分が 30 でも落ちない)
   writeFileSync(materialFile(w.id), readFileSync(materialFile(w.id), 'utf8') + '\n## 2026-12-10 09:30（プロット）\n')
   assert.deepEqual(unknownNumbers(w, '30分使った'), ['30'])
+})
+
+test('プロットの話者の言葉のうち、話した記録に無いものを出す', () => {
+  const w = createWork('note')
+  appendMaterial(w.id, 'plot', 'えーと、はじめて招待して頂いて、結構緊張して行ったんですよね。早めの忘年会の気分でした')
+  w.decided.plot = { reader: { who: 'x' }, question: 'x', opening: 'x', move: { before: 'x', event: 'x', after: 'x' }, ending: 'x', voice: ['はじめて招待して頂いて緊張して行った', '狙い通り採択に繋がり嬉しく思っています'] }
+  assert.deepEqual(unsaidVoice(w), ['狙い通り採択に繋がり嬉しく思っています'])
 })
 
 test('原案の ng に「〜: 〜」と書かれて YAML で対応表になっても、1 行の文字列として読む', async () => {

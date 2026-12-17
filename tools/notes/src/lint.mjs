@@ -95,14 +95,16 @@ export function lintDraft(md) {
     const n = visibleLength(s);
     if (n > 80) add(SEV.warn, 'sentence-too-long', `1 文 ${n} 字。切る: ${s.slice(0, 32)}…`, s);
   }
+  // 文の長さの率と中央値は info にとどめる。2026-12 に全 66 本を測り直すと、1 本ごとの中央値は 20〜46 字と記事の型でぶれ、
+  // 話者が自分で多く書いた月の振り返りや感謝の記事ほど長かった (12-16 の公開版は 41 字)。warn にすると、話者の声から離す直しを促す
   const longRate = sentences.filter((s) => visibleLength(s) > 60).length / sentences.length;
   if (longRate > 0.15) {
-    add(SEV.warn, 'long-sentence-rate', `60 字超の文が ${(longRate * 100).toFixed(0)}%。公開済み記事は 3% 前後`);
+    add(SEV.info, 'long-sentence-rate', `60 字超の文が ${(longRate * 100).toFixed(0)}%。公開済み記事は 3% 前後`);
   }
   const medianLen = [...sentences.map(visibleLength)].sort((a, b) => a - b)[Math.floor(sentences.length / 2)];
   // 2026-06 以降の公開済み記事は 1 本ごとの中央値が 20〜37 字 (全体の中央値 28 字)。34 字を超える記事は 21 本中 2 本
   if (sentences.length >= 15 && medianLen > 34) {
-    add(SEV.warn, 'sentence-median', `文の中央値が ${medianLen} 字。公開済み記事は ${NORM.sentence} 字。理由と逆接でない所でつないだ文を切る`);
+    add(SEV.info, 'sentence-median', `文の中央値が ${medianLen} 字。公開済み記事は ${NORM.sentence} 字。理由と逆接でない所でつないだ文を切る`);
   }
 
   // --- 段落の長さ -----------------------------------------------------------

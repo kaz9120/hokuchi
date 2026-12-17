@@ -8,6 +8,7 @@ export function PlotCard({ plot: p }: { plot: Plot }) {
     ['動くところ', `${p.move.before} → ${p.move.event} → ${p.move.after}`],
     ['終わり', p.ending],
     ['通り道', p.path?.join(' / ')],
+    ['話者の言葉', p.voice?.filter(Boolean).join(' / ')],
     ['重さ', p.weight],
     ['流れ', p.flow?.filter(Boolean).join(' / ')],
     ['要る実物', p.need?.filter(Boolean).join(' / ')],

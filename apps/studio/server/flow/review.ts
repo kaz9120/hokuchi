@@ -306,6 +306,20 @@ export function ngWords(work: Work, text: string): string[] {
   return [...new Set(words)].filter((w) => text.includes(w))
 }
 
+/**
+ * プロットの「話者の言葉」のうち、話した記録に見つからないもの。言い換えずに写すと決めた欄なので、記録と 3 文字の並びで照らす。
+ * 口癖を除いた写しは通すため、並びの 6 割が記録にあれば見つかったとする
+ */
+export function unsaidVoice(work: Work): string[] {
+  const flat = (s: string) => s.replace(/\s|[、。，．,.!！?？「」『』（）()]/g, '')
+  const said = flat(sourcesOf(work, Infinity))
+  const grams = (s: string) => Array.from({ length: Math.max(0, s.length - 2) }, (_, i) => s.slice(i, i + 3))
+  return (work.decided.plot?.voice ?? []).filter((v) => {
+    const g = grams(flat(String(v)))
+    return g.length > 0 && g.filter((x) => said.includes(x)).length / g.length < 0.6
+  })
+}
+
 /** 本文の数字のうち、話した記録とプロットに無いもの。lint と並べて、いつも出す */
 export function unknownNumbers(work: Work, text: string): string[] {
   const norm = (s: string) => s.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/(\d),(?=\d{3})/g, '$1')

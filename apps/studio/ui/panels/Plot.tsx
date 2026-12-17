@@ -116,7 +116,7 @@ function Conditions() {
 }
 
 function PlotForm({ plot: p, set, talk }: { plot: Plot; set: (p: Plot) => void; talk: boolean }) {
-  const lines = (k: 'flow' | 'need' | 'out', label: string, rows = 3) => (
+  const lines = (k: 'flow' | 'need' | 'out' | 'voice', label: string, rows = 3) => (
     <Field>
       <FieldLabel>{label}</FieldLabel>
       <Textarea rows={rows} value={(p[k] ?? []).join('\n')} onChange={(e) => set({ ...p, [k]: e.target.value.split('\n') })} />
@@ -162,6 +162,7 @@ function PlotForm({ plot: p, set, talk }: { plot: Plot; set: (p: Plot) => void; 
       <WordField id="path" label="通り道（1行に1つ、3つまで）">
         <Textarea rows={3} value={(p.path ?? []).join('\n')} onChange={(e) => set({ ...p, path: e.target.value.split('\n') })} />
       </WordField>
+      {lines('voice', '話者の言葉（記録から言い換えずに。1行に1つ、10行まで）', 5)}
       <Field>
         <FieldLabel>置くもの（背景・リンク・画像。1行に1つ）</FieldLabel>
         <Textarea rows={3} value={(p.put ?? []).join('\n')} onChange={(e) => set({ ...p, put: e.target.value.split('\n') })} />

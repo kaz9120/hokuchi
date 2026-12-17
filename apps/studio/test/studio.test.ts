@@ -386,6 +386,14 @@ test('話者が画面で公開に切り替えた発表は、Claude の案が社�
   assert.equal(readWork(id).work.decided.scope, 'public')
 })
 
+test('外に出さないと決めた言い方が話者の言葉に残っているプロットは、決められない', async () => {
+  const id = await made('note')
+  updateWork(id, (w) => (w.decided.genan = { view: 'x', stories: [], ng: ['『yatai』'] }))
+  const plot = { reader: { who: 'x' }, question: 'q', opening: 'o', move: { before: 'b', event: 'e', after: 'a' }, ending: 'e', voice: ['yatai で働き方を変えた'] }
+  await assert.rejects(studio.press(id, 'decide-plot', { decided: { plot } }), /yatai/)
+  assert.equal(readWork(id).work.step, 'plot')
+})
+
 test('原案で外に出さないと決めた言い方が原稿に残っていると、公開の準備に進めない', async () => {
   const id = await made('note')
   updateWork(id, (w) => {

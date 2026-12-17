@@ -859,6 +859,9 @@ export class Studio {
       }
       if (w.step === 'plot') {
         w.decided.plot = needPlot(d.plot)
+        // 話者の言葉 (voice) は記録をそのまま写すので、外に出さないと決めた言い方がいちばん紛れ込みやすい。カードのどの欄にあっても、決める前に止める
+        const left = ngWords(w, yamlText(w.decided.plot))
+        if (left.length) throw invalid(`原案で外に出さないと決めた言い方がプロットに残っています (${left.map((x) => `「${x}」`).join('・')})。プロットを直してから決めてください`)
         if (w.kind === 'talk') {
           w.decided.event = { ...w.decided.event, ...(d.event ?? proposals.event) }
           // 話者が画面で選んだ公開範囲を、Claude の案で上書きしない (2026-12 に、公開へ切り替えたのにプロットを決めたら社内に戻った)

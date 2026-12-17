@@ -11,6 +11,7 @@ const FIELDS: [keyof Plot, string][] = [
   ['move', '動くところ'],
   ['ending', '終わり'],
   ['path', '通り道'],
+  ['voice', '話者の言葉'],
   ['weight', '重さ'],
   ['put', '置くもの'],
   ['flow', '流れ'],

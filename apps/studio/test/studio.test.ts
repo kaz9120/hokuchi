@@ -363,7 +363,7 @@ test('話した記録とプロットに無い数字を、原稿の段落に出�
 test('プロットの話者の言葉のうち、話した記録に無いものを出す', () => {
   const w = createWork('note')
   appendMaterial(w.id, 'plot', 'えーと、はじめて招待して頂いて、結構緊張して行ったんですよね。早めの忘年会の気分でした')
-  w.decided.plot = { reader: { who: 'x' }, question: 'x', opening: 'x', move: { before: 'x', event: 'x', after: 'x' }, ending: 'x', voice: ['はじめて招待して頂いて緊張して行った', '狙い通り採択に繋がり嬉しく思っています'] }
+  w.decided.plot = { reader: { who: 'x' }, question: 'x', opening: 'x', move: { before: 'x', event: 'x', after: 'x' }, ending: 'x', voice: ['めんたーかいぎ: はじめて招待して頂いて緊張して行った', '狙い通り採択に繋がり嬉しく思っています'] }
   assert.deepEqual(unsaidVoice(w), ['狙い通り採択に繋がり嬉しく思っています'])
 })
 

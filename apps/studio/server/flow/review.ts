@@ -315,7 +315,8 @@ export function unsaidVoice(work: Work): string[] {
   const said = flat(sourcesOf(work, Infinity))
   const grams = (s: string) => Array.from({ length: Math.max(0, s.length - 2) }, (_, i) => s.slice(i, i + 3))
   return (work.decided.plot?.voice ?? []).filter((v) => {
-    const g = grams(flat(String(v)))
+    // 頭の「出来事: 」は話者の言葉ではないので外す
+    const g = grams(flat(String(v).replace(/^[^:：]{1,30}[:：]\s*/, '')))
     return g.length > 0 && g.filter((x) => said.includes(x)).length / g.length < 0.6
   })
 }

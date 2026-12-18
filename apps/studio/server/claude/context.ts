@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import YAML from 'yaml'
 import type { Change, Step, Work } from '../../shared/types.ts'
-import { KIND_LABEL, STEP_LABEL, ngOf, wantsOf } from '../../shared/types.ts'
+import { KIND_LABEL, STEP_LABEL, ngOfWork, wantsOf } from '../../shared/types.ts'
 import { PRIVATE, places, repoRoot, shownDir } from '../infra/config.ts'
 import { designText } from '../store/design.ts'
 import { readRuns } from '../store/works.ts'
@@ -204,7 +204,7 @@ function inputs(work: Work, step: Step | 'shipped', fresh: boolean): string {
   const d = work.decided
   const plot = d.plot ? `## 決まったプロット (話者が選んだ。変えない)\n${yaml(d.plot)}` : ''
   // 原案の外に出さない範囲は、原案を読ませない記事の書き手にも渡す
-  const ng = ngOf(d.genan).length ? `## 外に出さない範囲 (原案の ng。本文・画面・ノートに書かない)\n${ngOf(d.genan).map((x) => `- ${x}`).join('\n')}` : ''
+  const ng = ngOfWork(work).length ? `## 外に出さない範囲 (本文・画面・ノートに書かない)\n${ngOfWork(work).map((x) => `- ${x}`).join('\n')}` : ''
   const wantsLine = wantsOf(d.genan).length ? `## 話者が入れたいと言った話 (原案の wants)\n${wantsOf(d.genan).map((x) => `- ${x}`).join('\n')}` : ''
   if (work.kind === 'note' && (step === 'interview' || step === 'decide' || (step === 'draft' && !work.revising))) {
     const iv = step === 'draft' ? (d.interview ?? null) : readInterview(workDir(work.id)).state
@@ -342,6 +342,7 @@ picked: {trailer: 0}
   deliver: '',
   interview: `interview:                   # 最新の答えと話した記録から分かったことだけ。前に写ったものは書き直さなくてよい。quote は話者の言葉 (話した記録) をそのまま写す。あなたの問いの文は引用しない
   span: {from: 2020 年, to: 今, quote: …}          # 話の範囲。いつ・何から始まり、いつまでか
+  ng: {items: ['『社内の呼び名』'], quote: …}   # 外に出さない話。話者の言い方を『』で 1 つずつ。無いと答えたら items: []
   type: 感謝                 # 体験記 / 感謝 / やり方 / 考え / 振り返り / 紹介。話者が選んだら書く
   weight: ふつう             # 軽い / ふつう / 重い。話者が選んだら書く
   timeline: [{id: e1, when: 2020-12, what: 出来事を 1 文, quote: …}]

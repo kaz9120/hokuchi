@@ -296,10 +296,14 @@ export class Studio {
 
   // ---------------------------------------------------------------- 始める・話す
 
-  /** 話して始める。記事か発表かは決めず、いつも原案から始める */
-  start(text: string, files: Attachment[] = [], seed?: string): string {
+  /**
+   * 話して始める。記事は原案を挟まずにインタビューから始める (原案の見方を 1 文で決める段は、テーマを聞きながら引き出すインタビューと重なるので外した)。
+   * 発表か決めていないときは原案から始める
+   */
+  start(text: string, files: Attachment[] = [], seed?: string, kind: 'genan' | 'note' = 'genan'): string {
     if (!text.trim() && !files.length) throw invalid('話したことか、画像を入れてください')
-    const work = createWork('genan')
+    const work = kind === 'note' ? createWork('note', { interviewSince: new Date().toISOString() }) : createWork('genan')
+    if (kind === 'note') ensureDraft(work.note!.slug, '')
     if (seed) {
       updateWork(work.id, (w) => (w.seed = seed))
       markNeta(seed, work.id)

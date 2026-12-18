@@ -95,6 +95,11 @@ export type Interview = {
   gaps: string[]
   scenes: Scene[]
   article: Partial<Record<ArticleSlotId, Value | null>>
+  /**
+   * 外に出さない話。話者の言い方を『』で写す (原稿にその言い方があれば止める)。無いと答えたら items は空。
+   * 原案の段を外したので、原案で聞いていた範囲をここで聞く
+   */
+  ng?: { items: string[]; quote: string }
   /** 最後に「聞き漏らしたことは」を聞き、答えた */
   closed?: Value
 }
@@ -146,6 +151,7 @@ export function gapsOf(iv: Interview): string[] {
 
 export type NextAsk =
   | { kind: 'span' }
+  | { kind: 'ng' }
   | { kind: 'shape' }
   | { kind: 'gap'; period: string }
   | { kind: 'pick'; min: number; max: number }
@@ -173,6 +179,7 @@ export const limitOf = (iv: Interview) => (iv.weight ? BUDGET[iv.weight].asks : 
 export function nextAsk(iv: Interview, asked: number): NextAsk {
   if (asked >= limitOf(iv)) return { kind: 'done', why: 'limit' }
   if (!iv.span) return { kind: 'span' }
+  if (!iv.ng) return { kind: 'ng' }
   if (!iv.type || !iv.weight) return { kind: 'shape' }
   const gap = gapsOf(iv)[0]
   if (gap) return { kind: 'gap', period: gap }
@@ -220,6 +227,7 @@ export function coverage(iv: Interview) {
 /** 聞き終えたか。終わるのは、必須の欄がすべて閉じて最後の問いに答えたときか、問いの上限に達したとき。どちらも、範囲・型・重さ・山場が決まっていること */
 export function finished(iv: Interview, asked: number): { ok: true; why: 'filled' | 'limit' } | { ok: false; missing: string } {
   if (!iv.span) return { ok: false, missing: '話の範囲 (いつ・何から始まるか)' }
+  if (!iv.ng) return { ok: false, missing: '外に出さない話' }
   if (!iv.type || !iv.weight) return { ok: false, missing: '記事の型と重さ' }
   const [min] = BUDGET[iv.weight].scenes
   if (iv.scenes.filter((s) => iv.timeline.some((e) => e.id === s.event)).length < min) return { ok: false, missing: `山場 (${min} つ以上)` }
@@ -233,6 +241,8 @@ export function describe(iv: Interview, next: NextAsk): string {
   switch (next.kind) {
     case 'span':
       return 'この話は、いつ・何から始まり、いつまでの話か'
+    case 'ng':
+      return '外に出さない話 (会社や他人に関わること、名前を出せない人や社内の呼び名)。無ければ無いと答えてもらう'
     case 'shape':
       return `記事の型 (${ARTICLE_TYPES.join(' / ')}) と重さ (${WEIGHTS.join(' / ')})`
     case 'gap':
@@ -267,6 +277,7 @@ export type InterviewProposal = {
   scenes?: string[]
   slots?: { scene?: string; slot?: string; text?: string; unknown?: boolean; quote?: string }[]
   article?: { slot?: string; text?: string; unknown?: boolean; quote?: string }[]
+  ng?: { items?: string[]; quote?: string }
   closed?: { text?: string; unknown?: boolean; quote?: string }
 }
 
@@ -344,6 +355,11 @@ export function mergeInterview(now: Interview, p: InterviewProposal | undefined 
     if (!(slot in ARTICLE_SLOTS)) continue
     const v = value(a, ARTICLE_SLOTS[slot].label)
     if (v) next.article[slot] = v
+  }
+  if (p.ng) {
+    const quote = str(p.ng.quote)
+    if (quoted(quote, said)) next.ng = { items: (Array.isArray(p.ng.items) ? p.ng.items : []).map(str).filter(Boolean), quote }
+    else rejected.push(`外に出さない話: 答えの引用が話者の言葉に見つからない「${quote.slice(0, 40)}」`)
   }
   if (p.closed) {
     const v = value(p.closed, '聞き漏らし')

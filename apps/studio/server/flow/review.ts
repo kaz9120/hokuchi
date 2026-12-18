@@ -2,7 +2,7 @@
 // 点数と順位は返させない。「もっと良く」とは頼まず、何を渡し、何に外れていたら挙げるかを決めて頼む (定義は design/)
 import type { Reviewer } from '../../shared/flow.ts'
 import type { Plot, Proposals, Review, ReviewFinding, Step, Trailer, Work } from '../../shared/types.ts'
-import { FORM_LABEL, ngOf, wantsOf } from '../../shared/types.ts'
+import { FORM_LABEL, ngOf, ngOfWork, wantsOf } from '../../shared/types.ts'
 import { askClaude, askGemini, type Asking } from '../infra/ask.ts'
 import { FABLE, GEMINI_THINK, GEMINI_WORDS, MODEL } from '../infra/config.ts'
 import { invalid } from '../infra/errors.ts'
@@ -184,7 +184,7 @@ ${target}`
     return { ask: () => askClaude(prompt, MODEL, '守ることの判定'), read: normal }
   }
   if (by === 'fable') {
-    const prompt = `次の「${what}」を、下の${step === 'draft' || talkStep ? '「防ぎたいこと」' : '定義と「防ぎたいこと」'}に照らして、崩しにいってください。${ngOf(work.decided.genan).length ? '原案の ng (外に出さない範囲) に触れている所も挙げます。' : ''}
+    const prompt = `次の「${what}」を、下の${step === 'draft' || talkStep ? '「防ぎたいこと」' : '定義と「防ぎたいこと」'}に照らして、崩しにいってください。${ngOfWork(work).length ? '原案の ng (外に出さない範囲) に触れている所も挙げます。' : ''}
 ${step === 'plot' ? '問いは、5 つの条件を 1 つずつ確かめます。条件 4 は、書き手を別の人に替えた文を実際に作ってみて、同じ答えになるかで見ます。条件 5 は、その問いが人数を増やすために前提を下げていないかも見ます。\n' : ''}「見つけ方」のとおりに確かめ、外れている所だけを挙げてください。好みや、もっと良くする案は挙げません。点数と順位は付けません。案が複数あっても、どれが良いかは書きません。
 
 ${RETURN}
@@ -319,7 +319,7 @@ export function takenText(review: Review, ids: string[]): string {
 
 /** 原案の ng に『』で写した話者の言い方のうち、本文にあるもの。「」は外向けの言い方や話の名前に使うので見ない。書かないと言った話が言い方を変えずに残るのは、文の決まりだけでは防げなかった */
 export function ngWords(work: Work, text: string): string[] {
-  const words = ngOf(work.decided.genan).flatMap((x) => [...x.matchAll(/『([^』]{2,})』/g)].map((m) => m[1]))
+  const words = ngOfWork(work).flatMap((x) => [...x.matchAll(/『([^』]{2,})』/g)].map((m) => m[1]))
   return [...new Set(words)].filter((w) => text.includes(w))
 }
 

@@ -10,7 +10,7 @@ import { api } from '../lib/api'
 import { link, navigate } from '../lib/router'
 
 export function Home({ data, error, reload }: { data: HomeView | null; error: string | null; reload: () => void }) {
-  const [kind, setKind] = useState<'genan' | 'neta'>('genan')
+  const [kind, setKind] = useState<'note' | 'genan' | 'neta'>('note')
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex max-w-[960px] flex-col gap-12 px-4 py-8 md:px-6">
@@ -21,11 +21,12 @@ export function Home({ data, error, reload }: { data: HomeView | null; error: st
           <Composer
             rows={5}
             autoFocus
-            placeholder={kind === 'neta' ? '思いついたことを一言で。あとで原案にできます' : '考えていること・起きたことを、音声入力でそのまま話すか貼り付けてください。記事にするか発表にするかは、あとで決めます'}
-            sendLabel={kind === 'neta' ? 'ネタ帳に入れる' : '原案にまとめる'}
+            placeholder={kind === 'neta' ? '思いついたことを一言で。あとで記事や原案にできます' : kind === 'note' ? '書きたいこと・起きたことを、音声入力でそのまま話すか貼り付けてください。Claude が 1 問ずつ聞いて、記事の材料を集めます' : '考えていること・起きたことを、音声入力でそのまま話すか貼り付けてください。発表にするときは、原案から始めます'}
+            sendLabel={kind === 'neta' ? 'ネタ帳に入れる' : kind === 'note' ? '記事のインタビューを始める' : '原案にまとめる'}
             leading={
-              <ToggleGroup value={[kind]} onValueChange={(v) => v[0] && setKind(v[0] as 'genan' | 'neta')} aria-label="入れる先" size="sm">
-                <ToggleGroupItem value="genan">原案</ToggleGroupItem>
+              <ToggleGroup value={[kind]} onValueChange={(v) => v[0] && setKind(v[0] as 'note' | 'genan' | 'neta')} aria-label="入れる先" size="sm">
+                <ToggleGroupItem value="note">記事</ToggleGroupItem>
+                <ToggleGroupItem value="genan">原案 (発表)</ToggleGroupItem>
                 <ToggleGroupItem value="neta">ネタ帳</ToggleGroupItem>
               </ToggleGroup>
             }
@@ -36,7 +37,7 @@ export function Home({ data, error, reload }: { data: HomeView | null; error: st
                 reload()
                 return
               }
-              const { id } = await api.start(text, files)
+              const { id } = await api.start(text, files, undefined, kind)
               navigate(`/works/${id}`)
             }}
           />

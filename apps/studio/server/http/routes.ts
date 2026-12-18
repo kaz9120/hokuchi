@@ -36,8 +36,8 @@ export function routes(studio: Studio, sessions: Sessions) {
   })
 
   r.post('/api/works', async ({ body }) => {
-    const b = await body<{ text: string; files?: { name: string; data: string }[]; seed?: string }>()
-    return { id: studio.start(b.text ?? '', b.files ?? [], b.seed) }
+    const b = await body<{ text: string; files?: { name: string; data: string }[]; seed?: string; kind?: string }>()
+    return { id: studio.start(b.text ?? '', b.files ?? [], b.seed, b.kind === 'note' ? 'note' : 'genan') }
   })
   r.get('/api/works/:id', ({ params }) => studio.view(need(params.id)))
   r.post('/api/works/:id/make', async ({ params, body }) => {

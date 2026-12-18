@@ -11,6 +11,7 @@ const said = `2019 年に勉強会に初めて行った。そのときは聞く�
 const base = (): Interview => ({
   ...emptyInterview(),
   span: { from: '2019 年', to: '2026 年', quote: '2019 年に勉強会に初めて行った' },
+  ng: { items: [], quote: 'はい' },
   type: '体験記',
   weight: 'ふつう',
   timeline: [
@@ -40,8 +41,9 @@ test('年表の穴: 範囲の中で出来事の無い年を、続く年ごとに
   assert.deepEqual(gapsOf({ ...iv, span: { from: 'ずっと前', to: '今', quote: '' } }), [])
 })
 
-test('次に聞くこと: 範囲 → 型と重さ → 年表の穴 → 山場 → 中身の欄 → 確かめる欄 → 記事の欄 → 聞き漏らし', () => {
+test('次に聞くこと: 範囲 → 外に出さない話 → 型と重さ → 年表の穴 → 山場 → 中身の欄 → 確かめる欄 → 記事の欄 → 聞き漏らし', () => {
   assert.equal(nextAsk(emptyInterview(), 0).kind, 'span')
+  assert.equal(nextAsk({ ...base(), ng: undefined }, 0).kind, 'ng')
   const iv = base()
   assert.deepEqual(nextAsk({ ...iv, type: undefined }, 0), { kind: 'shape' })
   assert.deepEqual(nextAsk(iv, 0), { kind: 'gap', period: '2020〜2021 年' })

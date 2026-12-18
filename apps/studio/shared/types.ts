@@ -51,6 +51,8 @@ export const lineOf = (x: unknown): string =>
 const linesOf = (xs: unknown) => (Array.isArray(xs) ? xs : xs == null ? [] : [xs]).map((x) => lineOf(x).trim()).filter(Boolean)
 export const ngOf = (g?: { ng?: unknown } | null) => linesOf(g?.ng)
 export const wantsOf = (g?: { wants?: unknown } | null) => linesOf(g?.wants)
+/** 作品で外に出さない範囲。原案の ng と、記事のインタビューで聞いた範囲 */
+export const ngOfWork = (w: { decided: { genan?: { ng?: unknown } | null; interview?: { ng?: { items: string[] } } } }) => [...ngOf(w.decided.genan), ...linesOf(w.decided.interview?.ng?.items)]
 
 /** プロットの直し案を重ねる。空の値 (null・空文字) は省いたものとして元を残し、届けたい人と動くところは中の欄ごとに重ねる。サーバと画面が同じ重ね方を使う */
 export function mergePlot(now: Plot, fix: Partial<Plot>): Plot {

@@ -85,6 +85,7 @@ const IV = {
   type: '体験記' as const,
   weight: '軽い' as const,
   span: { from: '2026 年', to: '2026 年', quote: 'ツールを作って' },
+  ng: { items: [], quote: '作り直した' },
   timeline: [{ id: 'e1', when: '2026-07', what: 'ツールを作った', quote: 'ツールを作って' }],
   gaps: [],
   scenes: [{ id: 'c1', event: 'e1', slots: { happened: { text: '作った', quote: 'ツールを作って' }, proof: { unknown: true as const, quote: 'ツールを作って' }, after: { text: '作り直した', quote: '作り直した' }, thought: { text: '作り直した', quote: '作り直した' } } }],
@@ -1109,4 +1110,17 @@ test('話者が自分で書いた段落は、材料の照合から外す。自�
   await idle(id)
   assert.equal(readWork(id).work.judge?.fromOk, false)
   assert.equal(unjudged(readWork(id).work), null)
+})
+
+test('記事はホームから原案を挟まずに始められ、インタビューで聞いた外に出さない話は、原稿の検査に効く', async () => {
+  const id = studio.start('今年のキャンプで、焚き火のつまみを変えた話を書きたい', [], undefined, 'note')
+  await idle(id)
+  const w = readWork(id).work
+  assert.equal(w.kind, 'note')
+  assert.equal(w.step, 'interview')
+  assert.equal(w.from, undefined, '原案を作らない')
+  assert.ok(existsSync(join(PRIVATE, 'notes', w.note!.slug, 'index.md')))
+  assert.match(readFileSync(join(PRIVATE, 'works', id, 'material.md'), 'utf8'), /焚き火のつまみ/)
+  updateWork(id, (x) => (x.decided.interview = { ...IV, ng: { items: ['『社内の呼び名』'], quote: '作り直した' } }))
+  assert.deepEqual(ngWords(readWork(id).work, '社内の呼び名で呼んでいる'), ['社内の呼び名'])
 })

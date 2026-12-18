@@ -38,6 +38,10 @@ function phaseOf(work: Work, step: Step | 'shipped'): Phase {
         // 原稿がまだ無ければ、骨組みだけを書いて止まる。切り口・長さ・構成の直しは、全文を書く前に骨組みで受ける (2026-12: 原稿の段の直しの多くが、書く前に決められることだった)
         const draft = work.note?.slug ? join(noteDir(work.note.slug), 'index.md') : ''
         const text = draft && existsSync(draft) ? readFileSync(draft, 'utf8') : ''
+        // 軽い記事・短い記事は骨組みを省く。1 回で公開できていた記事 (2026-12 の czb6・e7aj) の往復を増やさないため
+        const weight = work.decided.plot?.weight ?? ''
+        const short = /軽い|ゆる/.test(weight) || Number(weight.match(/(\d{3,5})\s*字/)?.[1] ?? Infinity) <= 1200
+        if (!text.trim() && short) return { dir: 'writing-note', file: 'draft', then: 'check', todo: `プロットから ${note}/index.md に記事を書く。骨組みは書かない` }
         if (!text.trim()) return { dir: 'writing-note', file: 'draft', todo: `プロットから ${note}/index.md に骨組みを書いて止まる (手順の「骨組み」。1 行目に ${SKELETON})。本文は書かない` }
         if (isSkeleton(text)) return { dir: 'writing-note', file: 'draft', then: 'check', todo: `${note}/index.md の骨組みに、話者の直しを入れてから、骨組みに沿って本文を書き、骨組みを置き換える` }
         return { dir: 'writing-note', file: 'draft', then: 'check', todo: `${note}/index.md の原稿の、話者が頼んだ所だけを直す` }

@@ -113,8 +113,9 @@ export class Studio {
     const ask = serverJob ?? (stalled ? (lastRun.what === 'review' ? '見てもらえませんでした。もう一度頼むか、先に進む' : 'Claude の作業が止まりました。続けてもらうか、話しかける') : askOf(work, proposals, state, turn, chores))
     const note = work.kind === 'note' ? noteView(work) : undefined
     if (note && work.from && work.step === 'draft' && !work.revising) {
-      // 記録に無い数字は、lint と並べていつも出す。AI に頼まなくても分かることなので
-      for (const b of note.blocks) for (const n of unknownNumbers(work, b.text)) note.findings.push({ rule: 'unknown-number', level: 'warn', message: `「${n}」は、話した記録とプロットに見つかりません`, n: b.n })
+      // 記録に無い数字は、lint と並べていつも出す。AI に頼まなくても分かることなので。骨組みの「約 200 字」は数えない
+      const skeleton = isSkeleton(readText(draftFile(note.slug)))
+      if (!skeleton) for (const b of note.blocks) for (const n of unknownNumbers(work, b.text)) note.findings.push({ rule: 'unknown-number', level: 'warn', message: `「${n}」は、話した記録とプロットに見つかりません`, n: b.n })
       for (const b of note.blocks) for (const w of ngWords(work, b.text)) note.findings.push({ rule: 'ng', level: 'error', message: `「${w}」は、原案で外に出さないと決めた話です`, n: b.n })
       for (const v of unsaidVoice(work)) note.findings.push({ rule: 'unsaid-voice', level: 'warn', message: `プロットの話者の言葉「${v.slice(0, 40)}」が、話した記録に見つかりません`, n: null })
     }

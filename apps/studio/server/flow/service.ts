@@ -7,7 +7,7 @@ import { promisify } from 'node:util'
 import YAML from 'yaml'
 import { refusal, REVIEWERS, stateOf, type Event, type Reviewer, type State } from '../../shared/flow.ts'
 import type { Anchor, Card, Criterion, FileChange, Genan, HomeView, Kind, Neta, Plot, Prevent, Proposals, Review, SeriesView, ShelfItem, Step, Trailer, Undelivered, Work, WorkView } from '../../shared/types.ts'
-import { CRITERIA_COUNT, KIND_LABEL, STEPS, STEP_LABEL, mergePlot, wantsOf } from '../../shared/types.ts'
+import { CRITERIA_COUNT, KIND_LABEL, STEPS, STEP_LABEL, mergePlot, ngOfWork, wantsOf } from '../../shared/types.ts'
 import { finished, mergeInterview } from '../../shared/interview.ts'
 import { askedIn, readInterview, spokenIn, viewOf, writeInterview } from '../store/interview.ts'
 import { createHash } from 'node:crypto'
@@ -105,7 +105,7 @@ export class Studio {
     const stalled = turn === 'you' && !!lastRun && lastRun.result !== 'done' && lastRun.result !== 'stopped' && readChat(id).at(-1)?.tone === 'error'
     const ask = serverJob ?? (stalled ? (lastRun.what === 'review' ? '見てもらえませんでした。もう一度頼むか、先に進む' : 'Claude の作業が止まりました。続けてもらうか、話しかける') : askOf(work, proposals, state, turn, chores))
     const note = work.kind === 'note' ? noteView(work) : undefined
-    if (note && work.from && work.step === 'draft' && !work.revising) {
+    if (note && work.step === 'draft' && !work.revising) {
       // 記録に無い数字は、lint と並べていつも出す。AI に頼まなくても分かることなので。骨組みの「約 200 字」は数えない
       const skeleton = isSkeleton(readText(draftFile(note.slug)))
       if (!skeleton) for (const b of note.blocks) for (const n of unknownNumbers(work, b.text)) note.findings.push({ rule: 'unknown-number', level: 'warn', message: `「${n}」は、話した記録とプロットに見つかりません`, n: b.n })
@@ -174,12 +174,12 @@ export class Studio {
     })
   }
 
-  /** 公開したか、公開の登壇が決まったのに、予告編を作っていない本編。原案から作ったものだけを見る (過去の記事は追わない) */
+  /** 公開したか、公開の登壇が決まったのに、予告編を作っていない本編。studio の中で始めたものだけを見る (過去の記事は追わない) */
   private undelivered(): Undelivered[] {
     const works = listWorkIds().map((id) => readWork(id).work)
     const has = new Set(works.filter((w) => w.kind === 'trailer' && !w.dropped).map((w) => w.from))
     return works.flatMap((w): Undelivered[] => {
-      if (!w.from || w.noTrailer || w.dropped || has.has(w.id)) return []
+      if (!startedHere(w) || w.noTrailer || w.dropped || has.has(w.id)) return []
       if (w.kind === 'note' && w.shipped) return [{ id: w.id, kind: w.kind, title: titleOf(w), why: `${w.shipped.at.slice(0, 10)} に公開した` }]
       if (w.kind !== 'talk' || w.decided.scope !== 'public' || !w.decided.plot) return []
       const date = w.decided.event?.date
@@ -345,7 +345,7 @@ export class Studio {
       work = createWork('trailer', { from: id })
       updateWork(work.id, (w) => {
         // インタビューから書いた記事にはプロットが無いので、何の記事か (核) を渡す
-        w.decided = { plot: src.decided.plot, event: src.decided.event, core: src.decided.core }
+        w.decided = { plot: src.decided.plot, event: src.decided.event, core: src.decided.core, ng: ngOfWork(src) }
         w.title = titleOf(src)
       })
       writeText(genanMaterialFile(work.id), bodyOf(src))
@@ -911,6 +911,7 @@ export class Studio {
       case 'export': {
         const dir = talkDirOf(work)
         if (!dir) throw invalid('発表のフォルダがありません')
+        needNoNg(work)
         return this.serverJob(id, '1 つの HTML と PDF に書き出しています', async () => {
           await run('node', ['packages/stage/cli.mjs', 'single', dir, ...(payload.present ? ['--present'] : [])], { cwd: repoRoot, maxBuffer: 20 << 20, timeout: 15 * 60_000 })
           // 社内の発表は、書き出せたことが終わりの印。ボタンを押したことではなく、HTML ができたことで決める
@@ -986,6 +987,7 @@ export class Studio {
         w.judge = { rounds: 0 }
       }
       if (w.step === 'trailer') w.decided.trailer = needTrailer(d.trailer)
+      if (w.kind === 'talk' && (w.step === 'storyboard' || w.step === 'slides')) needNoNg(w)
       if (w.step === 'draft' && !(w.note?.slug && noteView(w)?.blocks.length)) throw invalid('原稿がまだありません')
       if (to) w.step = to
     })
@@ -1098,8 +1100,8 @@ export class Studio {
       })
       appendChat(id, { role: 'system', text: again ? 'note から取り込み直しました' : `公開した記事を取り込みました（${archive.dir}）`, tone: 'step' })
       if (verifyError) appendChat(id, { role: 'system', text: `取り込みの検査で問題が見つかりました。取り込みは済んでいます:\n${verifyError}`, tone: 'error' })
-      // 原案の無い、過去の記事への追記では、振り返るものが無いので頼まない
-      if (work.from) this.conductor.ask(id, { prompt: '記事を note で公開し、アーカイブに取り込んだ。公開版と原稿の差を読み、原案に足す話があれば書いて', step: 'shipped', fresh: true })
+      // 過去の記事への追記では、振り返る原稿が無いので頼まない
+      if (startedHere(work)) this.conductor.ask(id, { prompt: `記事を note で公開し、アーカイブに取り込んだ。公開版と原稿の差を読み、${work.from ? '原案に足す話と、' : ''}防ぎたいことがあれば書いて`, step: 'shipped', fresh: true })
     }, { action: again ? 'note-updated' : 'ship-note', label: 'もう一度取り込む', payload: { url } })
   }
 
@@ -1176,6 +1178,7 @@ export class Studio {
   deploy(id: string, accept: boolean) {
     const { work } = readWork(id)
     if (work.kind !== 'talk' || work.decided.scope !== 'public') throw invalid('サイトに出せるのは公開の発表だけです')
+    needNoNg(work)
     // サイトの組み立ては talk.tsx が public: true のトークだけを載せる。false のままだと、ほかのトークだけを出して「出した」と記録してしまう (2026-12 に起きた)。
     // 「サイトに出す」を押したことを、載せてよいという話者の判断とみなして書き換える
     const dir = talkDirOf(work)
@@ -1517,3 +1520,19 @@ export function trashNeta(file: string) {
 
 export const readNeta = (file: string) => readText(join(places.neta, basename(file))) ?? ''
 export { workFile, isWork, PRIVATE }
+
+/** studio の中で始めた本編か。原案から作ったもの・インタビューから始めた記事・原案を挟まずに始めた発表 (プロットの段で外に出さない範囲を聞いている)。過去の記事への追記は入らない */
+export const startedHere = (w: Work) => !!w.from || !!w.interviewSince || Array.isArray(w.decided.ng)
+
+/**
+ * 発表の絵コンテと画面に、外に出さないと決めた言い方が残っていれば止める。
+ * プロットの段でしか見ていなかったので、絵コンテやノートで話した記録から写すと、そのままサイトに出せた
+ */
+function needNoNg(w: Work) {
+  const dir = talkDirOf(w)
+  if (!dir || !ngOfWork(w).length) return
+  const scenes = join(dir, 'scenes')
+  const files = [join(dir, 'storyboard.md'), join(dir, 'talk.tsx'), ...(existsSync(scenes) ? readdirSync(scenes).filter((f) => /\.(tsx|ts|md)$/.test(f)).map((f) => join(scenes, f)) : [])]
+  const left = ngWords(w, files.map((f) => readText(f) ?? '').join('\n'))
+  if (left.length) throw invalid(`外に出さないと決めた言い方が、絵コンテかスライドに残っています (${left.map((x) => `「${x}」`).join('・')})。直してから進めてください`)
+}

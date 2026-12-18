@@ -432,6 +432,21 @@ test('発表は原案を挟まずにプロットから始まり、外に出さ�
   assert.deepEqual(done.decided.ng, ['『yatai』'])
   assert.equal(readProposals(id).proposals.ng, undefined)
   assert.ok(systemPrompt(done, 'storyboard', true).includes('『yatai』'))
+  // 絵コンテとスライドに残っていても止める
+  await idle(id)
+  const board = join(PRIVATE, 'talks', '2026_12_31_z_直接', 'storyboard.md')
+  writeFileSync(board, '# 演題\n\n## 章\n\n> yatai で働き方を変えました\n')
+  await assert.rejects(studio.press(id, 'decide-storyboard'), /絵コンテかスライドに残っています/)
+  writeFileSync(board, '# 演題\n\n## 章\n\n> チームで働き方を変えました\n')
+  await studio.press(id, 'decide-storyboard')
+  assert.equal(readWork(id).work.step, 'slides')
+  await idle(id)
+  // 公開の登壇が決まれば、予告編を作っていない本編としてホームに出る
+  updateWork(id, (w) => {
+    w.decided.scope = 'public'
+    w.decided.event = { ...w.decided.event, date: '2999-01-01' }
+  })
+  assert.ok(studio.home().undelivered.some((u) => u.id === id))
 })
 
 test('外に出さない範囲は無いと答えれば、原案の無い発表も絵コンテに進める。原案から作った発表は聞かない', async () => {
@@ -1163,4 +1178,18 @@ test('記事はホームから原案を挟まずに始められ、インタビ�
   assert.match(readFileSync(join(PRIVATE, 'works', id, 'material.md'), 'utf8'), /焚き火のつまみ/)
   updateWork(id, (x) => (x.decided.interview = { ...IV, ng: { items: ['『社内の呼び名』'], quote: '作り直した' } }))
   assert.deepEqual(ngWords(readWork(id).work, '社内の呼び名で呼んでいる'), ['社内の呼び名'])
+  // 原稿の面に、外に出さない言い方を指摘として出す (原案から作った記事だけでなく)
+  updateWork(id, (x) => (x.step = 'draft'))
+  writeFileSync(join(PRIVATE, 'notes', w.note!.slug, 'index.md'), '---\ntitle: t\n---\n\n社内の呼び名で呼んでいる道具です。\n')
+  assert.ok(studio.view(id).note!.findings.some((f) => f.rule === 'ng'))
+  // 公開した記事の予告編にも、外に出さない範囲と核を渡す
+  updateWork(id, (x) => {
+    x.decided.core = '焚き火のつまみを変えた記事'
+    x.shipped = { at: '2026-12-18T00:00:00.000Z', by: 'note' }
+  })
+  const trailer = studio.make(id, 'trailer')
+  await idle(trailer)
+  const t = systemPrompt(readWork(trailer).work, 'trailer', true)
+  assert.ok(t.includes('『社内の呼び名』'))
+  assert.ok(t.includes('焚き火のつまみを変えた記事'))
 })

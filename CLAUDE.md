@@ -38,7 +38,7 @@ tools/
   eyecatch/        note の見出し画像の下地を作る CLI
 .claude/skills/
   shaping-ideas/          話したことから発表のプロットと、予告編を作る skill
-  writing-note/           決まったプロットから note の記事を書く skill
+  writing-note/           話者に聞いて集めた材料から note の記事を書く skill
   crafting-presentation/  決まったプロットから発表資料を作る skill（段ごとのファイルは steps/）
   making-short-video/     決まった予告編を、HyperFrames で短い動画に仕上げる skill
 ```

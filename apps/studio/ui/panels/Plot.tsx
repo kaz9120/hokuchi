@@ -68,7 +68,7 @@ export function PlotPanel({ ctx }: { ctx: WorkCtx }) {
       <Asks ctx={ctx} title={plots.length ? 'まだ無い話' : '問いを立てるのに足りない話'} />
       {plot && <PlotForm plot={plot} set={setPlot} talk={work.kind === 'talk'} />}
       {askNg && (
-        <Section title="外に出さない話" hint={ng ? '話者の言い方を『』で 1 行に 1 つ。スライドとノートにこの言い方があると知らせます。無ければ空のまま進めます' : 'まだ聞いていません。Claude の問いに答えると入ります'}>
+        <Section title="外に出さない話" hint={ng ? '話者の言い方を『』で 1 行に 1 つ。プロット・絵コンテ・スライドにこの言い方が残っていると、先に進めません。無ければ空のまま進めます' : 'まだ聞いていません。Claude の問いに答えると入ります'}>
           <Textarea rows={2} value={(ng ?? []).join('\n')} onChange={(e) => setNg(e.target.value.split('\n'))} placeholder="『社内の呼び名』" aria-label="外に出さない話" />
         </Section>
       )}

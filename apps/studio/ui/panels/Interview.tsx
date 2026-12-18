@@ -59,7 +59,7 @@ function Timeline({ state }: { state: Interview }) {
   return (
     <Section title="年表" hint="山場に選んだ出来事に印">
       <ol className="flex flex-col gap-1.5">
-        {state.timeline.map((e) => (
+        {[...state.timeline].sort((a, b) => a.when.localeCompare(b.when)).map((e) => (
           <li key={e.id} className={cn('grid grid-cols-[6rem_1fr] gap-3 text-base', picked.has(e.id) ? 'font-semibold text-fg-strong' : 'text-fg')}>
             <span className="text-fg-muted">{e.when}</span>
             <span>

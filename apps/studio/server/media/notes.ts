@@ -15,6 +15,7 @@ import { PRIVATE, places } from '../infra/config.ts'
 import { conflict, invalid } from '../infra/errors.ts'
 import { readText, readVersioned, rewrite, versionOf, writeText, yamlText } from '../infra/files.ts'
 import { noteDir } from '../store/places.ts'
+import { isSkeleton } from '../store/works.ts'
 
 export const SLUG = /^[a-z0-9][a-z0-9-]*$/
 export const draftFile = (slug: string) => join(noteDir(slug), 'index.md')
@@ -135,9 +136,11 @@ export function noteView(work: Work): NoteView | undefined {
   const { meta, blocks } = parseDraft(text)
   const clean = blocks.map(({ start, end, ...b }) => b)
   let findings: Finding[] = []
-  try {
-    findings = lintBlocks(text, clean)
-  } catch {}
+  // 骨組みは文章ではないので、文体の検査をかけない
+  if (!isSkeleton(text))
+    try {
+      findings = lintBlocks(text, clean)
+    } catch {}
   return {
     slug,
     dir: noteDir(slug),

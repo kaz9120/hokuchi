@@ -18,7 +18,7 @@ import { addPrevent } from '../store/design.ts'
 import { listSeries } from '../store/series.ts'
 import { reveal } from '../infra/reveal.ts'
 import { assetsDirOf, noteDir, talkDirOf } from '../store/places.ts'
-import { appendChat, appendMaterial, appendRun, closeReview, readRuns, costOf, createWork, filesDir, genanMaterialFile, isWork, listWorkIds, madeDir, readMaterial, readChat, readProposals, readQueue, readReview, readWork, updateWork, workDir, workFile, writeProposals, writeReview } from '../store/works.ts'
+import { isSkeleton, appendChat, appendMaterial, appendRun, closeReview, readRuns, costOf, createWork, filesDir, genanMaterialFile, isWork, listWorkIds, madeDir, readMaterial, readChat, readProposals, readQueue, readReview, readWork, updateWork, workDir, workFile, writeProposals, writeReview } from '../store/works.ts'
 import { Conductor, type Job, type Kept } from './conductor.ts'
 import { advanceOf, askOf, choresOf, isOut, today, turnOf } from './steps.ts'
 import { REVIEWERS_OF, ngWords, startReview, takenText, unknownNumbers, unsaidVoice } from './review.ts'
@@ -608,6 +608,7 @@ export class Studio {
       // 外に出さないと決めた言い方が残っている原稿は、公開の準備に進めない。画面の error だけだと、ほかの lint の指摘に紛れて進めてしまう
       if (action === 'to-publish' && work.note?.slug) {
         const left = ngWords(work, readText(draftFile(work.note.slug)) ?? '')
+        if (isSkeleton(readText(draftFile(work.note.slug)))) throw conflict('原稿がまだ骨組みです。骨組みでよければ「本文を書いて」と頼んでください')
         if (left.length) throw conflict(`原案で外に出さないと決めた言い方が原稿に残っています (${left.map((w) => `「${w}」`).join('・')})。直すか、原案の「外に出さない範囲」を変えてから進めてください`)
       }
       return this.advance(work, adv.to, adv.prompt, payload)

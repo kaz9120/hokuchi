@@ -9,6 +9,8 @@ import { changesText, readDenyOf, systemPrompt, writableOf } from '../claude/con
 import { startRun, type Run } from '../claude/runner.ts'
 import { changedSince, saveStamps } from '../store/stamps.ts'
 import { brokenYaml, sessionCost } from '../store/works.ts'
+import { draftFile } from '../media/notes.ts'
+import { keepFirstDraft } from '../store/works.ts'
 import { appendChat, appendRun, openRuns, proposalsFile, queueFile, readProposals, readWork, restoreBroken, snapshot, updateWork, writeProposals } from '../store/works.ts'
 
 export const MAX_PARALLEL = 2
@@ -243,6 +245,7 @@ export class Conductor {
             const spent = Math.max(0, e.costUsd - sessionCost(id, e.sessionId))
             appendRun(id, { id: runId, type: 'end', step, what: 'claude', result: 'done', sessionId: e.sessionId, costUsd: e.costUsd })
             appendChat(id, { role: 'claude', text: e.text, tools, costUsd: spent })
+            if (step === 'draft' && work.kind === 'note' && work.note?.slug && !work.revising) keepFirstDraft(id, draftFile(work.note.slug))
             // 添えた直した所だけを消す (実行中に足された分は残す)
             if (usedChanges) updateWork(id, (w) => (w.changes = (w.changes ?? []).slice(usedChanges)))
             if (readProposals(id).broken) appendChat(id, { role: 'system', text: '候補のファイルを読めなかったので、実行の前の形に戻しました', tone: 'error' })

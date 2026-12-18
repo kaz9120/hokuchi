@@ -406,6 +406,36 @@ test('原案で外に出さないと決めた言い方が原稿に残ってい�
   await assert.rejects(() => studio.press(id, 'to-publish'), /外に出さないと決めた言い方/)
 })
 
+test('記事の書く段は、原稿が無ければ骨組みだけを書かせ、骨組みがあれば本文を書かせる。骨組みのままでは公開に進めない', async () => {
+  const id = await made('note')
+  updateWork(id, (w) => {
+    w.step = 'draft'
+    w.note = { slug: 'skeleton' }
+    w.decided.genan = { view: 'x', stories: [] }
+  })
+  const dir = join(root, 'private', 'notes', 'skeleton')
+  mkdirSync(dir, { recursive: true })
+  assert.match(systemPrompt(readWork(id).work, 'draft', true), /骨組みを書いて止まる/)
+  assert.doesNotMatch(systemPrompt(readWork(id).work, 'draft', true), /check\.md/, '骨組みには検査をかけない')
+  writeFileSync(join(dir, 'index.md'), '---\ntitle: t\n---\n<!-- 骨組み -->\n全体: 約 800 字\n')
+  assert.match(systemPrompt(readWork(id).work, 'draft', true), /骨組みに沿って本文を書き/)
+  await assert.rejects(() => studio.press(id, 'to-publish'), /まだ骨組み/)
+  writeFileSync(join(dir, 'index.md'), '---\ntitle: t\n---\n\n本文です。\n')
+  assert.match(systemPrompt(readWork(id).work, 'draft', true), /頼んだ所だけを直す/)
+})
+
+test('骨組みのあとに初めて書けた本文を first.md に残し、あとの直しでは書き換えない', async () => {
+  const id = await made('note')
+  await studio.press(id, 'decide-plot', { decided: { plot: PLOT } })
+  await idle(id)
+  const first = join(PRIVATE, 'works', id, 'first.md')
+  assert.match(readFileSync(first, 'utf8'), /本文を書いた/)
+  writeFileSync(first, '初稿のまま')
+  studio.say(id, { text: '短くして' })
+  await idle(id)
+  assert.equal(readFileSync(first, 'utf8'), '初稿のまま')
+})
+
 test('原案の入れたい話は、プロットを立てる段に見出しで渡り、原稿の段には渡らない', () => {
   const w = createWork('note')
   w.decided.genan = { view: 'x', stories: [], wants: ['IT 業界への当たりが変わったヘビーな 1 年'] }

@@ -29,6 +29,20 @@ export const chatFile = (id: string) => join(workDir(id), 'chat.jsonl')
 export const runsFile = (id: string) => join(workDir(id), 'runs.jsonl')
 export const filesDir = (id: string) => join(workDir(id), 'files')
 export const madeDir = (id: string) => join(workDir(id), 'made')
+/** 骨組みのあとに初めて書けた本文の写し。初稿の文が公開版にどれだけ残ったかを測る (2026-12: 最終原稿しか残っておらず、初稿の良し悪しを測れなかった) */
+export const firstDraftFile = (id: string) => join(workDir(id), 'first.md')
+/** 骨組みの印。記事の書く段は、原稿がまだ無いとき、この印を付けた骨組みだけを書いて止まる */
+export const SKELETON = '<!-- 骨組み -->'
+export const isSkeleton = (text: string | null | undefined) => !!text && text.includes(SKELETON)
+
+/** 原稿が骨組みではない本文になった最初の 1 回だけ、first.md に写す */
+export function keepFirstDraft(id: string, draft: string) {
+  const to = firstDraftFile(id)
+  if (existsSync(to) || !existsSync(draft)) return
+  const text = readFileSync(draft, 'utf8')
+  if (!text.trim() || isSkeleton(text)) return
+  writeFileSync(to, text)
+}
 
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' })
 const now = () => new Date().toISOString()

@@ -231,7 +231,7 @@ export type Work = {
 }
 
 /** 原稿の判定。from は段落の材料の照合、criteria は守ることの判定。hash の原稿に対する結果 */
-export type Judge = { hash?: string; rounds: number; fromOk?: boolean; criteriaOk?: boolean; failed?: string[] }
+export type Judge = { hash?: string; rounds: number; fromOk?: boolean; criteriaOk?: boolean; failed?: string[]; /** 話者が自分で書いた段落。話者の言葉なので、材料の照合から外す */ mine?: string[] }
 
 /** 番。保存しない */
 export type Turn = 'claude' | 'you' | 'shipped' | 'dropped'

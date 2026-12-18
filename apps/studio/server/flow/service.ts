@@ -628,6 +628,8 @@ export class Studio {
     const { work } = readWork(id)
     if (!work.note?.slug) throw invalid('原稿がありません')
     this.write(id, () => editBlock(work.note!.slug, n, text, base))
+    // 話者が書いた段落は話者の言葉なので、材料の照合から外す。外さないと、自動の直しが話者の文を消しかねない
+    if (work.decided.interview && !work.revising) updateWork(id, (w) => (w.judge = { ...(w.judge ?? { rounds: 0 }), mine: [...(w.judge?.mine ?? []), text].slice(-40) }))
     this.noteChange(id, `原稿の段落 ${n}`)
     this.notify(id)
   }
@@ -675,7 +677,7 @@ export class Studio {
         const left = ngWords(work, readText(draftFile(work.note.slug)) ?? '')
         if (isSkeleton(readText(draftFile(work.note.slug)))) throw conflict('原稿がまだ骨組みです。骨組みでよければ「本文を書いて」と頼んでください')
         if (left.length) throw conflict(`原案で外に出さないと決めた言い方が原稿に残っています (${left.map((w) => `「${w}」`).join('・')})。直すか、原案の「外に出さない範囲」を変えてから進めてください`)
-        if (work.decided.interview) {
+        if (work.decided.interview && !work.revising) {
           const why = unjudged(work)
           if (why) throw conflict(why)
         }
@@ -1240,8 +1242,9 @@ export function unjudged(work: Work): string | null {
   const text = (work.note?.slug && readText(draftFile(work.note.slug))) || ''
   const j = work.judge
   if (!j || j.hash !== hashOf(text)) return 'いまの原稿はまだ判定していません。「判定する」を押してください'
-  if (!j.fromOk) return `材料を指せない段落があります: ${(j.failed ?? []).slice(0, 3).join(' / ')}`
-  if (!j.criteriaOk && j.rounds < CRITERIA_ROUNDS) return `守ることの判定が終わっていないか、「いいえ」が残っています: ${(j.failed ?? []).slice(0, 3).join(' / ')}`
+  // 自動で直す回数を使い切ったら、残った指摘を見たうえで話者が出すと決められる
+  if (!j.fromOk && j.rounds < FROM_ROUNDS) return `材料を指せない段落があります: ${(j.failed ?? []).slice(0, 3).join(' / ')}`
+  if (j.fromOk && !j.criteriaOk && j.rounds < CRITERIA_ROUNDS) return `守ることの判定が終わっていないか、「いいえ」が残っています: ${(j.failed ?? []).slice(0, 3).join(' / ')}`
   return null
 }
 

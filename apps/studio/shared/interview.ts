@@ -48,7 +48,7 @@ export type ArticleSlotId = keyof typeof ARTICLE_SLOTS
 /** 型ごとの必須の欄。light は軽い記事のとき */
 export const REQUIRED: Record<ArticleType, { full: SlotId[]; light: SlotId[]; article: ArticleSlotId[] }> = {
   体験記: { full: ['happened', 'proof', 'made', 'before', 'after', 'stake', 'thought', 'seen', 'occasion', 'who'], light: ['happened', 'proof', 'after', 'thought'], article: ['arc'] },
-  // 感謝の記事は、懸かっていたことより、言われた言葉と立場の変化で立つ (2026-12 の LINE DC の記事: 公開版の見出しは立場の変化の軸で、懸かっていた炎上の心配は 1 文も使われなかった)
+  // 感謝の記事は、懸かっていたことより、言われた言葉と立場の変化で立つ (2026-12 に感謝の記事 1 本で、話した記録と公開版を比べた: 公開版の見出しは立場の変化の軸で、懸かっていたことは使われなかった)
   感謝: { full: ['happened', 'proof', 'made', 'before', 'after', 'said', 'seen', 'occasion', 'who'], light: ['happened', 'proof', 'said'], article: ['arc', 'thanks'] },
   やり方: { full: ['routine', 'proof', 'made', 'before', 'after', 'occasion'], light: ['routine', 'proof', 'after'], article: ['common'] },
   考え: { full: ['happened', 'proof', 'before', 'after', 'stake', 'thought', 'said', 'occasion'], light: ['happened', 'proof', 'thought'], article: ['link'] },

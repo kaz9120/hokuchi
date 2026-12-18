@@ -32,7 +32,7 @@ mkdirSync(join(root, 'archive'), { recursive: true })
 writeFileSync(join(root, 'archive', 'slugs.json'), '{}')
 mkdirSync(join(root, 'private', 'works'), { recursive: true })
 
-const { Studio, addNeta, listNeta, trashNeta, refuseAction } = await import('../server/flow/service.ts')
+const { Studio, addNeta, listNeta, trashNeta, refuseAction, unjudged } = await import('../server/flow/service.ts')
 const { changedSince, saveStamps } = await import('../server/store/stamps.ts')
 const { claudeArgs } = await import('../server/claude/runner.ts')
 const { systemPrompt, writableOf, readDenyOf } = await import('../server/claude/context.ts')
@@ -1089,4 +1089,24 @@ test('原稿から、材料が足りないときはインタビューに戻れ�
   await idle(id)
   assert.deepEqual(readInterview(join(PRIVATE, 'works', id)).state.timeline, IV.timeline)
   assert.equal(studio.view(id).interview!.asked, 1)
+})
+
+test('話者が自分で書いた段落は、材料の照合から外す。自動で直す回数を使い切ったら、話者が公開の準備に進める', async () => {
+  const id = await drafted(await made('note'))
+  const w = readWork(id).work
+  const file = join(PRIVATE, 'notes', w.note!.slug, 'index.md')
+  // 話者が段落を足す (材料の無い自分の言葉)
+  const note = studio.view(id).note!
+  const last = note.blocks.at(-1)!
+  studio.editParagraph(id, last.n, `${last.text}\n\n私が自分で足した段落です。`, note.version)
+  await studio.press(id, 'judge')
+  await idle(id)
+  assert.equal(readWork(id).work.judge?.fromOk, true, '話者の段落は照らさない')
+  // 照合が通らないまま回数を使い切ったら、進める
+  writeFileSync(file, '---\ntitle: 仮の題\n---\n\n本文を書いた。\n\n材料の無い段落です。\n')
+  updateWork(id, (x) => (x.judge = { rounds: 2, hash: undefined }))
+  ;(studio as any).judgeDraft(readWork(id).work)
+  await idle(id)
+  assert.equal(readWork(id).work.judge?.fromOk, false)
+  assert.equal(unjudged(readWork(id).work), null)
 })

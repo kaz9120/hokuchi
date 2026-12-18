@@ -370,8 +370,10 @@ export function fromIssues(work: Work): string[] {
   const flat = (s: unknown) => String(s ?? '').replace(/\s|[、。「」]/g, '')
   const spoken = sourcesOf(work)
   const issues: string[] = []
+  const mine = (work.judge?.mine ?? []).map(flat)
   for (const b of prose) {
     const body = flat(b.text)
+    if (mine.some((m) => m && (m === body || body.startsWith(m.slice(0, 12))))) continue
     const entry = map.find((m) => {
       const head = flat(m?.p).slice(0, 10)
       return head.length >= 4 && body.startsWith(head)

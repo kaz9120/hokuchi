@@ -22,7 +22,6 @@ type Phase = { dir: 'shaping-ideas' | 'writing-note' | 'crafting-presentation'; 
 function phaseOf(work: Work, step: Step | 'shipped'): Phase {
   const note = work.note?.slug ? shownDir(noteDir(work.note.slug)) : ''
   const talk = talkDirOf(work)
-  const make = work.kind === 'talk' ? '発表' : '記事'
   switch (step) {
     case 'genan':
       return { dir: 'shaping-ideas', file: 'genan', todo: '話した記録を原案にまとめ、proposals.yaml の genan に書く。深掘りの問いがあれば asks に 3 つまで書く (steps/genan.md の 4)。原案がもうあれば、話が増えた所と直された所だけを変える' }
@@ -43,7 +42,10 @@ function phaseOf(work: Work, step: Step | 'shipped'): Phase {
       return {
         dir: 'shaping-ideas',
         file: 'plot',
-        todo: `下の原案から、この${make}のプロットを proposals.yaml の plots に書く。1 つも立たなければ plots を空にして、足りない話を asks に書く${work.kind === 'talk' ? '。場・日付・持ち時間を event に、公開か社内かを scope に (話者が画面で選んでいれば、その値のまま)、フォルダの名前 (YYYY_MM_DD_タグ_演題) を talkDir に書く' : ''}`,
+        todo: [
+          `${work.decided.genan ? '下の原案と話した記録' : '話した記録'}から、この発表のプロットを proposals.yaml の plots に書く。1 つも立たなければ plots を空にして、足りない話を asks に書く。場・日付・持ち時間を event に、公開か社内かを scope に (話者が画面で選んでいれば、その値のまま)、フォルダの名前 (YYYY_MM_DD_タグ_演題) を talkDir に書く`,
+          work.decided.genan ? '' : '外に出さない範囲を、最初の返事で 1 回だけ聞く (steps/plot.md)。答えを proposals.yaml の ng に書く。無いと答えたら ng: []。答えるまで「このプロットで絵コンテへ」は押せない',
+        ].filter(Boolean).join('\n'),
       }
     case 'draft':
       if (work.revising) return { dir: 'writing-note', file: 'add', todo: `公開済みの記事 (${note}/index.md) に追記する。公開した本文は書き換えない` }
@@ -76,14 +78,15 @@ function phaseOf(work: Work, step: Step | 'shipped'): Phase {
       // 出す前の段。入って最初の 1 回 (「このスライドで出す」) だけノートを読み直す。そのあとの発言と、出したあとの手直しは直しの段として扱う
       const reread = !work.reworking && !readRuns(work.id).some((r) => r.type === 'end' && r.step === 'present' && r.what === 'claude' && r.result === 'done')
       if (!reread) return talk && hasLook(talk) ? lookedPhase(talk) : { dir: 'crafting-presentation', file: 'fix', todo: '指されたコマを直し、check を回す' }
-      const back = work.from ? '発表にあって原案に無い話を proposals.yaml の back に、話者の直しから見つけた新しい「防ぎたいこと」を prevent に 1 つまで書く。無ければ書かない' : ''
+      // 原案に戻す話 (back) は、前に作った原案から始めた発表だけ。防ぎたいことは、原案の有無に関わらず拾う
+      const back = `${work.from ? '発表にあって原案に無い話を proposals.yaml の back に、' : ''}話者の直しから見つけた新しい「防ぎたいこと」を proposals.yaml の prevent に 1 つまで書く。無ければ書かない。`
       return { dir: 'crafting-presentation', file: 'after', todo: `ノートを${work.decided.scope === 'public' ? '公開物' : '配布物'}として読み直して直す。${back}読み直したら、話者に「${work.decided.scope === 'public' ? 'サイトに出す' : 'HTML と PDF に書き出す'}」を押すよう頼む` }
     }
     case 'trailer':
     case 'deliver':
       return { dir: 'shaping-ideas', file: 'trailer', todo: '下の本編から、予告編の案を 3 つまで proposals.yaml の trailers に書く' }
     default: {
-      const back = work.from ? '公開した本編にあって原案に無い話を proposals.yaml の back に、話者の直しから見つけた新しい「防ぎたいこと」を prevent に 1 つまで書く。無ければ書かない' : '返事だけを書く。原案の無い作品なので、back は書かない'
+      const back = `${work.from ? '公開した本編にあって原案に無い話を proposals.yaml の back に、' : ''}話者の直しから見つけた新しい「防ぎたいこと」を proposals.yaml の prevent に 1 つまで書く。無ければ書かない${work.from ? '' : '。原案の無い作品なので、back は書かない'}`
       if (work.kind === 'note') return { dir: 'writing-note', file: 'retro', todo: `公開版 (articles/note/ のこの記事) と原稿 (${shownDir(join(workDir(work.id), 'made'))}) の差を読む。${back}` }
       // ノートの読み直しは出す前に済んでいる。出したあとに話されたことは、原案に戻す話として拾う
       return { dir: 'crafting-presentation', file: 'after', todo: `steps/after.md の 2 だけを行う。ノートと画面は直さない (直すときは話者が「スライドを手直しする」を押す)。${back}` }
@@ -214,7 +217,7 @@ function inputs(work: Work, step: Step | 'shipped', fresh: boolean): string {
   }
   // 入れたいと言った話は、文で頼むだけだとプロットで落ちる回があった。欄にして、プロットを立てる段に見出しで渡す
   const wants = step === 'plot' && wantsOf(d.genan).length ? `## 話者が入れたいと言った話 (原案の wants。1 つ目の案の path か move に全部入れる。out に回すなら、返事で理由を添えて聞く)\n${wantsOf(d.genan).map((x) => `- ${x}`).join('\n')}` : ''
-  const parts = [ng, wants, d.genan ? `## 原案${work.kind === 'genan' ? ' (前に決めたもの)' : ' (始めたときの写し。変えない)'}\n${yaml(d.genan)}` : '', plot, d.trailer ? `## 決まった予告編\n${yaml(d.trailer)}` : '', d.core ? `## 伝えたいこと\n${d.core}` : '']
+  const parts = [ng, wants, d.genan ? `## 原案${work.kind === 'genan' ? ' (前に決めたもの)' : ' (始めたときの写し。変えない)'}\n${yaml(d.genan)}` : '', plot, d.trailer ? `## 決まった予告編\n${yaml(d.trailer)}` : '', d.core ? `## ${work.kind === 'trailer' ? '本編が何の記事か (話者が選んだ核)' : '伝えたいこと'}\n${d.core}` : '']
   const told = readGenanMaterial(work.id)
   if (told) parts.push(`## ${work.kind === 'trailer' ? '本編' : '原案のもとになった、話した記録'} (原文)\n${fresh ? short(told, genanMaterialFile(work.id)) : '(この会話の中にある)'}`)
   parts.push(own(short(readMaterial(work.id), materialFile(work.id))))
@@ -323,17 +326,17 @@ asks: [話者に聞く問い。3 つまで。軽い題材・短く済ませた�
     ending: 終わり (問いへの答えを 1 文。path を要約しない)
     path: [通り道。3 つまで]
     voice: ["出来事: 話者の言葉。動くところと終わりに使う発言を、言い換えずに 5〜10 文 (口癖だけ除く)"]
-    weight: 型・長さ・温度を話者の言葉で 1 行 (例: 写真 4 枚のゆるい体験メモ。1000 字まで。大げさな学びにしない)
     put: [置く背景・題 (決まっていれば)・リンク・画像 (assets/ の名前と、写っている物の名前だけ)。要る画像は「要る: 〜の画面」]
-    flow: [発表は持ち時間での流れを 5 行まで (1 行に出来事 1 つと秒数)。長い記事は厚く書く所と配分を 3 行まで。短い記事は書かない]
-    need: [発表だけ。画面に要る実物と、手元にあるか・公開してよいか]
+    flow: [持ち時間での流れを 5 行まで (1 行に出来事 1 つと秒数)]
+    need: [画面に要る実物と、手元にあるか・公開してよいか]
     out: [入れない話]
     from: 問いの元になった支える話
 picked: {plot: 0}
 asks: [1 つも条件を満たさないときに、話者に聞く問い]
-event: {name: …, url: …, date: 2027-01-08, minutes: 20, venue: …}   # 発表だけ
-scope: public                # 発表だけ (public / internal)
-talkDir: 2027_01_08_タグ_演題   # 発表だけ
+event: {name: …, url: …, date: 2027-01-08, minutes: 20, venue: …}
+scope: public                # public / internal
+talkDir: 2027_01_08_タグ_演題
+ng: ['『社内の呼び名』']      # 原案の無い発表だけ。話者が答えた外に出さない範囲を、話者の言い方で『』に。無いと答えたら []。聞く前は書かない
 `,
   trailer: `trailers:                    # 3 つまで
   - {to: 連れていく先, action: 次にしてほしいこと, fact: 見せる事実, leave: 残す問い, form: x, text: そのまま流す文}   # form は x / note / video

@@ -5,6 +5,7 @@ import { Field, FieldLabel, Input, Textarea, ToggleGroup, ToggleGroupItem, cn } 
 import type { EventInfo, Plot, Scope } from '../../shared/types'
 import type { WorkCtx } from '../pages/Work'
 import { Asks } from './Asks'
+import { SeriesPick } from './Genan'
 import { Advance, Frame, Section, waitingNote } from './common'
 import { useDraft } from './useDraft'
 import { useDesign, WordField } from './words'
@@ -19,6 +20,9 @@ export function PlotPanel({ ctx }: { ctx: WorkCtx }) {
   const [event, setEvent] = useDraft<EventInfo>(p.event, work.decided.event, {})
   const [scope, setScope] = useDraft<Scope>(p.scope, work.decided.scope, 'internal')
   const [dir, setDir] = useDraft<string>(p.talkDir, work.talk?.dir, '')
+  // 原案の無い発表は、外に出さない範囲をこの段で聞く。Claude が聞いて書いた答えを、話者がここで直せる
+  const askNg = talk && !work.decided.genan
+  const [ng, setNg] = useDraft<string[] | null>(p.ng, work.decided.ng, null)
   const pick = (i: number) => {
     setAt(i)
     setPlot(plots[i])
@@ -33,8 +37,8 @@ export function PlotPanel({ ctx }: { ctx: WorkCtx }) {
     <Frame
       ctx={ctx}
       title="プロット"
-      lead="誰に、どの問いで届けるかを選びます。いちばん書きたいものを選んでください"
-      footer={<Advance ctx={ctx} action="decide-plot" label={talk ? 'このプロットで絵コンテへ' : 'このプロットで書く'} disabled={!plot} hint={plot ? undefined : '問いを選ぶと進めます'} payload={() => ({ decided: { plot, event, scope }, talkDir: dir })} />}
+      lead={`誰に、どの問いで届けるかを選びます。いちばん${talk ? '話したい' : '書きたい'}ものを選んでください`}
+      footer={<Advance ctx={ctx} action="decide-plot" label={talk ? 'このプロットで絵コンテへ' : 'このプロットで書く'} disabled={!plot} hint={plot ? undefined : '問いを選ぶと進めます'} payload={() => ({ decided: { plot, event, scope, ...(askNg && ng ? { ng: ng.filter((x) => x.trim()) } : {}) }, talkDir: dir })} />}
     >
       <Section title="問い" hint={plots.length ? `${plots.length}つとも条件を満たすと Claude が見たものです。並び順に意味はありません` : (waitingNote(ctx) ?? '条件を満たす問いが、まだありません')}>
         <div className="flex flex-col gap-2" role="radiogroup" aria-label="問い">
@@ -63,6 +67,11 @@ export function PlotPanel({ ctx }: { ctx: WorkCtx }) {
       </Section>
       <Asks ctx={ctx} title={plots.length ? 'まだ無い話' : '問いを立てるのに足りない話'} />
       {plot && <PlotForm plot={plot} set={setPlot} talk={work.kind === 'talk'} />}
+      {askNg && (
+        <Section title="外に出さない話" hint={ng ? '話者の言い方を『』で 1 行に 1 つ。スライドとノートにこの言い方があると知らせます。無ければ空のまま進めます' : 'まだ聞いていません。Claude の問いに答えると入ります'}>
+          <Textarea rows={2} value={(ng ?? []).join('\n')} onChange={(e) => setNg(e.target.value.split('\n'))} placeholder="『社内の呼び名』" aria-label="外に出さない話" />
+        </Section>
+      )}
       {talk && (
         <Section title="場">
           <div className="grid gap-3 md:grid-cols-2">
@@ -93,6 +102,7 @@ export function PlotPanel({ ctx }: { ctx: WorkCtx }) {
           </Field>
         </Section>
       )}
+      {talk && <SeriesPick ctx={ctx} />}
     </Frame>
   )
 }
@@ -129,7 +139,7 @@ function PlotForm({ plot: p, set, talk }: { plot: Plot; set: (p: Plot) => void; 
     </label>
   )
   return (
-    <Section title="選んだプロット" hint="記事は、ここに書いたことだけから書かれます。その場で直せます">
+    <Section title="選んだプロット" hint={talk ? '絵コンテは、このプロットと話した記録から書かれます。その場で直せます' : 'その場で直せます'}>
       <WordField id="question">
         <Textarea rows={2} value={p.question} onChange={(e) => set({ ...p, question: e.target.value })} />
       </WordField>
@@ -167,10 +177,12 @@ function PlotForm({ plot: p, set, talk }: { plot: Plot; set: (p: Plot) => void; 
         <FieldLabel>置くもの（背景・リンク・画像。1行に1つ）</FieldLabel>
         <Textarea rows={3} value={(p.put ?? []).join('\n')} onChange={(e) => set({ ...p, put: e.target.value.split('\n') })} />
       </Field>
-      <Field>
-        <FieldLabel>重さ</FieldLabel>
-        <Input value={p.weight ?? ''} onChange={(e) => set({ ...p, weight: e.target.value })} placeholder="写真 4 枚のゆるい体験メモ。1000 字まで。大げさな学びにしない" />
-      </Field>
+      {!talk && (
+        <Field>
+          <FieldLabel>重さ</FieldLabel>
+          <Input value={p.weight ?? ''} onChange={(e) => set({ ...p, weight: e.target.value })} />
+        </Field>
+      )}
       {lines('flow', talk ? '持ち時間での流れ（1行に出来事1つと秒数。5行まで）' : '流れ（長い記事だけ。1行にいちばん厚く書く所と配分。3行まで）', talk ? 5 : 3)}
       {talk && lines('need', '画面に要る実物（写真・画面・QR。手元にあるか、公開してよいか）')}
       {lines('out', '入れない話（1行に1つ）', 2)}

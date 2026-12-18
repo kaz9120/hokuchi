@@ -10,7 +10,7 @@ import { api } from '../lib/api'
 import { link, navigate } from '../lib/router'
 
 export function Home({ data, error, reload }: { data: HomeView | null; error: string | null; reload: () => void }) {
-  const [kind, setKind] = useState<'note' | 'genan' | 'neta'>('note')
+  const [kind, setKind] = useState<'note' | 'talk' | 'neta'>('note')
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex max-w-[960px] flex-col gap-12 px-4 py-8 md:px-6">
@@ -21,12 +21,12 @@ export function Home({ data, error, reload }: { data: HomeView | null; error: st
           <Composer
             rows={5}
             autoFocus
-            placeholder={kind === 'neta' ? '思いついたことを一言で。あとで記事や原案にできます' : kind === 'note' ? '書きたいこと・起きたことを、音声入力でそのまま話すか貼り付けてください。Claude が 1 問ずつ聞いて、記事の材料を集めます' : '考えていること・起きたことを、音声入力でそのまま話すか貼り付けてください。発表にするときは、原案から始めます'}
-            sendLabel={kind === 'neta' ? 'ネタ帳に入れる' : kind === 'note' ? '記事のインタビューを始める' : '原案にまとめる'}
+            placeholder={kind === 'neta' ? '思いついたことを一言で。あとで記事や発表にできます' : kind === 'note' ? '書きたいこと・起きたことを、音声入力でそのまま話すか貼り付けてください。Claude が 1 問ずつ聞いて、記事の材料を集めます' : '話したいこと・発表の場（イベントのページ・持ち時間）を、音声入力でそのまま話すか貼り付けてください。Claude が、誰にどの問いで届けるかの案を立てます'}
+            sendLabel={kind === 'neta' ? 'ネタ帳に入れる' : kind === 'note' ? '記事のインタビューを始める' : '発表のプロットを立てる'}
             leading={
-              <ToggleGroup value={[kind]} onValueChange={(v) => v[0] && setKind(v[0] as 'note' | 'genan' | 'neta')} aria-label="入れる先" size="sm">
+              <ToggleGroup value={[kind]} onValueChange={(v) => v[0] && setKind(v[0] as 'note' | 'talk' | 'neta')} aria-label="入れる先" size="sm">
                 <ToggleGroupItem value="note">記事</ToggleGroupItem>
-                <ToggleGroupItem value="genan">原案 (発表)</ToggleGroupItem>
+                <ToggleGroupItem value="talk">発表</ToggleGroupItem>
                 <ToggleGroupItem value="neta">ネタ帳</ToggleGroupItem>
               </ToggleGroup>
             }
@@ -81,7 +81,7 @@ export function Home({ data, error, reload }: { data: HomeView | null; error: st
               {data.todo.length === 0 ? (
                 <EmptyState variant="compact">
                   <EmptyStateTitle>あなたの番の作品はありません</EmptyStateTitle>
-                  <EmptyStateDescription>上の欄で話すと、原案から始められます</EmptyStateDescription>
+                  <EmptyStateDescription>上の欄で話すと、記事か発表を始められます</EmptyStateDescription>
                 </EmptyState>
               ) : (
                 <ul className="flex flex-col gap-2">

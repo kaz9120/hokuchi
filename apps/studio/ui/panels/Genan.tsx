@@ -110,7 +110,8 @@ function Edit({ ctx, g, set }: { ctx: WorkCtx; g: Genan; set: (g: Genan) => void
   )
 }
 
-function SeriesPick({ ctx }: { ctx: WorkCtx }) {
+/** シリーズを選ぶ。原案と、原案を挟まずに始めた記事・発表で使う */
+export function SeriesPick({ ctx }: { ctx: WorkCtx }) {
   const { data } = useLoad(api.series, [])
   if (!data?.length) return null
   const cur = ctx.view.work.series ?? ''

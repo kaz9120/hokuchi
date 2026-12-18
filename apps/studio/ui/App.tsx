@@ -1,4 +1,4 @@
-// 画面は寿命で分ける。やること (いま決める)・作品 (作る)・原案 (溜めて育てる)・シリーズ (長く追う)・防ぎたいこと (書き方を育てる)・積み上げ (見返す)
+// 画面は寿命で分ける。やること (いま決める)・作品 (作る)・ネタ帳 (溜めて育てる。前に作った原案もここ)・シリーズ (長く追う)・防ぎたいこと (書き方を育てる)・積み上げ (見返す)
 import { Flame, Library, ListTodo, Milestone, ShieldAlert, Sprout } from 'lucide-react'
 import { useEffect } from 'react'
 import { ThemeToggle } from 'takibi-design-system'
@@ -14,7 +14,7 @@ import { WorkPage } from './pages/Work'
 
 const tabs = [
   { path: '/', label: 'やること', Icon: ListTodo },
-  { path: '/genans', label: '原案', Icon: Sprout },
+  { path: '/genans', label: 'ネタ帳', Icon: Sprout },
   { path: '/series', label: 'シリーズ', Icon: Milestone },
   { path: '/prevent', label: '防ぎたいこと', Icon: ShieldAlert },
   { path: '/shelf', label: '積み上げ', Icon: Library },

@@ -18,7 +18,7 @@ export const api = {
   neta: () => call<Neta[]>('GET', '/api/neta'),
   addNeta: (text: string) => call<{ file: string }>('POST', '/api/neta', { text }),
   trashNeta: (file: string) => call('DELETE', `/api/neta/${encodeURIComponent(file)}`),
-  start: (text: string, files: Attachment[], seed?: string, kind?: 'genan' | 'note') => call<{ id: string }>('POST', '/api/works', { text, files, seed, kind }),
+  start: (text: string, files: Attachment[], seed?: string, kind?: 'note' | 'talk') => call<{ id: string }>('POST', '/api/works', { text, files, seed, kind }),
   make: (id: string, kind: Kind, text = '', files: Attachment[] = []) => call<{ id: string }>('POST', `/api/works/${id}/make`, { kind, text, files }),
   genans: () => call<GenanCard[]>('GET', '/api/genans'),
   series: () => call<SeriesView[]>('GET', '/api/series'),

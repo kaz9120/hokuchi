@@ -4,6 +4,7 @@ import { Badge, cn } from 'takibi-design-system'
 import { ARTICLE_SLOTS, SLOTS, isFilled, isUnknown, requiredOf, type Interview, type SlotId } from '../../shared/interview'
 import type { WorkCtx } from '../pages/Work'
 import { Advance, Frame, Section } from './common'
+import { SeriesPick } from './Genan'
 
 export function InterviewPanel({ ctx }: { ctx: WorkCtx }) {
   const view = ctx.view.interview
@@ -50,6 +51,7 @@ export function InterviewPanel({ ctx }: { ctx: WorkCtx }) {
           </ul>
         </Section>
       )}
+      <SeriesPick ctx={ctx} />
     </Frame>
   )
 }

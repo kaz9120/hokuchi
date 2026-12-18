@@ -51,8 +51,12 @@ export const lineOf = (x: unknown): string =>
 const linesOf = (xs: unknown) => (Array.isArray(xs) ? xs : xs == null ? [] : [xs]).map((x) => lineOf(x).trim()).filter(Boolean)
 export const ngOf = (g?: { ng?: unknown } | null) => linesOf(g?.ng)
 export const wantsOf = (g?: { wants?: unknown } | null) => linesOf(g?.wants)
-/** 作品で外に出さない範囲。原案の ng と、記事のインタビューで聞いた範囲 */
-export const ngOfWork = (w: { decided: { genan?: { ng?: unknown } | null; interview?: { ng?: { items: string[] } } } }) => [...ngOf(w.decided.genan), ...linesOf(w.decided.interview?.ng?.items)]
+/** 作品で外に出さない範囲。原案の ng (原案から作った作品)、記事のインタビューで聞いた範囲、発表のプロットの段で聞いた範囲 */
+export const ngOfWork = (w: { decided: { genan?: { ng?: unknown } | null; interview?: { ng?: { items: string[] } }; ng?: unknown } }) => [
+  ...ngOf(w.decided.genan),
+  ...linesOf(w.decided.interview?.ng?.items),
+  ...linesOf(w.decided.ng),
+]
 
 /** プロットの直し案を重ねる。空の値 (null・空文字) は省いたものとして元を残し、届けたい人と動くところは中の欄ごとに重ねる。サーバと画面が同じ重ね方を使う */
 export function mergePlot(now: Plot, fix: Partial<Plot>): Plot {
@@ -79,13 +83,13 @@ export type Plot = {
   move: { before: string; event: string; after: string }
   ending: string
   path?: string[]
-  /** 記事の重さ。「使っている道具を紹介するくらい」のように、長さと力の入れ方を 1 行で書く */
+  /** 長さと力の入れ方を 1 行で。記事のプロットにあった欄で、2026-12 より前の作品にだけある */
   weight?: string
   /** 記事や発表に置く背景・リンク・画像 */
   put?: string[]
   /**
    * 話者の言葉。動くところと終わりに使う話者の発言を、言い換えずに 5〜10 文。
-   * 記事の書き手は話した記録を読めないので、声と気持ちはここからしか届かない (2026-12 の見直し: カードだけだと説明の文しか書けず、話者が公開前に気持ちを書き足していた)
+   * 話した記録にあるかを照らす (review.ts の unsaidVoice)。カードだけから書いた記事は説明の文しか書けず、話者が公開前に気持ちを書き足していた (2026-12) ので、声を欄で持つ
    */
   voice?: string[]
   /** 元になった支える話 */
@@ -122,6 +126,11 @@ export type Decided = {
   trailer?: Trailer
   scope?: Scope
   event?: EventInfo
+  /**
+   * 外に出さない範囲。原案を挟まずに始めた発表で、プロットの段で話者に聞いた答え (話者の言い方を『』で)。無いと答えたら空の配列。
+   * 原案の段を外したので、原案で聞いていた範囲をここで聞く
+   */
+  ng?: string[]
   /** 何の記事かの一文。記事は「決める」の段で話者が候補から選ぶ (2026-12 より前の作品では「伝えたいこと」) */
   core?: string
   /** 記事のインタビューで集めた材料。「決める」に進んだときの写し */
@@ -146,6 +155,8 @@ export type Proposals = {
   asks?: string[]
   /** 条件を満たすプロット (3 つまで) */
   plots?: Plot[]
+  /** 原案を挟まずに始めた発表で聞いた、外に出さない範囲。「このプロットで絵コンテへ」で確定する */
+  ng?: string[]
   trailers?: Trailer[]
   event?: EventInfo
   scope?: Scope

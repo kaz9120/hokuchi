@@ -1,4 +1,4 @@
-// 画面の行き先。/ (やること)・/works/<id> (作品)・/genans (原案とネタ)・/series (シリーズ)・/prevent (防ぎたいこと)・/shelf (積み上げ)
+// 画面の行き先。/ (やること)・/works/<id> (作品)・/genans (ネタ帳と、前に作った原案)・/series (シリーズ)・/prevent (防ぎたいこと)・/shelf (積み上げ)
 import { useSyncExternalStore } from 'react'
 
 const listeners = new Set<() => void>()

@@ -109,7 +109,7 @@ export class Studio {
       // 記録に無い数字は、lint と並べていつも出す。AI に頼まなくても分かることなので。骨組みの「約 200 字」は数えない
       const skeleton = isSkeleton(readText(draftFile(note.slug)))
       if (!skeleton) for (const b of note.blocks) for (const n of unknownNumbers(work, b.text)) note.findings.push({ rule: 'unknown-number', level: 'warn', message: `「${n}」は、話した記録とプロットに見つかりません`, n: b.n })
-      for (const b of note.blocks) for (const w of ngWords(work, b.text)) note.findings.push({ rule: 'ng', level: 'error', message: `「${w}」は、原案で外に出さないと決めた話です`, n: b.n })
+      for (const b of note.blocks) for (const w of ngWords(work, b.text)) note.findings.push({ rule: 'ng', level: 'error', message: `「${w}」は、外に出さないと決めた話です`, n: b.n })
       for (const v of unsaidVoice(work)) note.findings.push({ rule: 'unsaid-voice', level: 'warn', message: `プロットの話者の言葉「${v.slice(0, 40)}」が、話した記録に見つかりません`, n: null })
     }
     if (!work.title) work.title = (work.kind === 'note' ? note?.title?.replace(/^無題$/, '') : work.kind === 'talk' ? talkTitle(work) : '') || provisionalTitle(work)
@@ -167,7 +167,8 @@ export class Studio {
       return {
         ...s,
         works: works
-          .filter((w) => (w.kind === 'note' || w.kind === 'talk') && w.from && genans.has(w.from) && !w.dropped)
+          // 原案を挟まない作品は、作品そのものがシリーズを持つ。前の作品は、元の原案のシリーズに属する
+          .filter((w) => (w.kind === 'note' || w.kind === 'talk') && (w.series === s.id || (!!w.from && genans.has(w.from))) && !w.dropped)
           .map((w) => ({ id: w.id, kind: w.kind, title: titleOf(w), date: (w.shipped?.at ?? w.decided.event?.date ?? '').slice(0, 10) || undefined, url: w.note?.url, shipped: isOut(w) })),
       }
     })
@@ -297,12 +298,13 @@ export class Studio {
   // ---------------------------------------------------------------- 始める・話す
 
   /**
-   * 話して始める。記事は原案を挟まずにインタビューから始める (原案の見方を 1 文で決める段は、テーマを聞きながら引き出すインタビューと重なるので外した)。
-   * 発表か決めていないときは原案から始める
+   * 話して始める。記事も発表も原案を挟まない。記事はインタビューから、発表はプロットから始める。
+   * 原案 (見方を 1 文と支える話) を先に決める段は、記事ではインタビューと役目が重なり、発表ではプロットも話した記録を読むので、2026-12 に外した
    */
-  start(text: string, files: Attachment[] = [], seed?: string, kind: 'genan' | 'note' = 'genan'): string {
+  start(text: string, files: Attachment[] = [], seed?: string, kind: 'note' | 'talk' | 'genan' = 'note'): string {
     if (!text.trim() && !files.length) throw invalid('話したことか、画像を入れてください')
-    const work = kind === 'note' ? createWork('note', { interviewSince: new Date().toISOString() }) : createWork('genan')
+    // 原案は画面からは作らない (routes.ts は記事か発表だけを渡す)。前に作った原案と同じ作品を、テストで作るために残す
+    const work = kind === 'note' ? createWork('note', { interviewSince: new Date().toISOString() }) : createWork(kind)
     if (kind === 'note') ensureDraft(work.note!.slug, '')
     if (seed) {
       updateWork(work.id, (w) => (w.seed = seed))
@@ -314,7 +316,7 @@ export class Studio {
   }
 
   /**
-   * 原案から記事か発表を、本編から予告編を作り始める。
+   * 前に決めた原案から記事か発表を、本編から予告編を作り始める (新しい作品は原案を挟まずに start で始める)。
    * 元の中身は始めたときに写す。あとで原案に話を足しても、作りかけのものは変わらない (新しくなったことだけを画面に出す)
    */
   make(id: string, kind: Kind, text = '', files: Attachment[] = []): string {
@@ -342,7 +344,8 @@ export class Studio {
       if (!src.decided.plot && !src.shipped) throw invalid('先に本編のプロットを決めてください')
       work = createWork('trailer', { from: id })
       updateWork(work.id, (w) => {
-        w.decided = { plot: src.decided.plot, event: src.decided.event }
+        // インタビューから書いた記事にはプロットが無いので、何の記事か (核) を渡す
+        w.decided = { plot: src.decided.plot, event: src.decided.event, core: src.decided.core }
         w.title = titleOf(src)
       })
       writeText(genanMaterialFile(work.id), bodyOf(src))
@@ -680,7 +683,7 @@ export class Studio {
       if (action === 'to-publish' && work.note?.slug) {
         const left = ngWords(work, readText(draftFile(work.note.slug)) ?? '')
         if (isSkeleton(readText(draftFile(work.note.slug)))) throw conflict('原稿がまだ骨組みです。骨組みでよければ「本文を書いて」と頼んでください')
-        if (left.length) throw conflict(`原案で外に出さないと決めた言い方が原稿に残っています (${left.map((w) => `「${w}」`).join('・')})。直すか、原案の「外に出さない範囲」を変えてから進めてください`)
+        if (left.length) throw conflict(`外に出さないと決めた言い方が原稿に残っています (${left.map((w) => `「${w}」`).join('・')})。原稿を直してから進めてください`)
         if (work.decided.interview && !work.revising) {
           const why = unjudged(work)
           if (why) throw conflict(why)
@@ -951,9 +954,15 @@ export class Studio {
       }
       if (w.step === 'plot') {
         w.decided.plot = needPlot(d.plot)
+        // 原案の無い発表は、外に出さない範囲をプロットの段で聞く。聞かずに進むと、公開するサイトに社内の呼び名が出ても止められない
+        if (!w.decided.genan) {
+          const ng = d.ng ?? proposals.ng
+          if (!Array.isArray(ng)) throw invalid('外に出さない範囲をまだ聞いていません。Claude に聞いてもらうか、無いと答えてください')
+          w.decided.ng = ng.map(String).map((x) => x.trim()).filter(Boolean)
+        }
         // 話者の言葉 (voice) は記録をそのまま写すので、外に出さないと決めた言い方がいちばん紛れ込みやすい。カードのどの欄にあっても、決める前に止める
         const left = ngWords(w, yamlText(w.decided.plot))
-        if (left.length) throw invalid(`原案で外に出さないと決めた言い方がプロットに残っています (${left.map((x) => `「${x}」`).join('・')})。プロットを直してから決めてください`)
+        if (left.length) throw invalid(`外に出さないと決めた言い方がプロットに残っています (${left.map((x) => `「${x}」`).join('・')})。プロットを直してから決めてください`)
         if (w.kind === 'talk') {
           w.decided.event = { ...w.decided.event, ...(d.event ?? proposals.event) }
           // 話者が画面で選んだ公開範囲を、Claude の案で上書きしない (2026-12 に、公開へ切り替えたのにプロットを決めたら社内に戻った)
@@ -993,6 +1002,7 @@ export class Studio {
         delete p.asks
         delete p.event
         delete p.scope
+        delete p.ng
       }
       delete p.picked
       delete p.ask
@@ -1283,7 +1293,7 @@ export function refuseAction(w: Work, action: string, busy: boolean, p: Proposal
     judge: () => note && w.step === 'draft' && !w.revising && !!w.decided.interview,
     rework: () => talk && !!w.shipped && !w.reworking,
     export: () => talk,
-    'set-series': () => w.kind === 'genan',
+    'set-series': () => w.kind !== 'trailer',
     'no-trailer': () => note || talk,
     posted: () => w.kind === 'trailer' && w.step === 'deliver' && !w.shipped,
     'revise-plot': () => !!p.plotFix && !shipped && !!w.decided.plot,

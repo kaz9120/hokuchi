@@ -65,9 +65,12 @@ async function idle(id: string, ms = 8000) {
 
 const PLOT = { reader: { who: 'AI でスライドを作ってみた人', knows: '画像生成', stuck: '細かな直し' }, question: 'なぜ作り直し始めたのか', opening: '良いツールだった。でも新しさが無かった', move: { before: '既存のツールを作った', event: '劣化版に見えた', after: '準備から考え直した' }, ending: '出発点が AI の前のままだったから', path: ['ロゴがずれた'] }
 
+/** 前に作った原案と同じ作品。画面からは原案を作らないので、原案から作る流れを試すときだけ使う */
+const startGenan = (text: string, files: { name: string; data: string }[] = [], seed?: string) => studio.start(text, files, seed, 'genan')
+
 /** 決まった原案 */
 async function genan(text = '7月にツールを作って、10月に作り直した') {
-  const id = studio.start(text)
+  const id = startGenan(text)
   await idle(id)
   await studio.press(id, 'decide-genan')
   return id
@@ -132,7 +135,7 @@ test('確定した値 (work.yaml) と材料は、Claude が書ける場所に入
 
 test('話して始めると原案になり、話した文と画像が材料と会話に入り、Claude の返事のあとは話者の番になる', async () => {
   const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
-  const id = studio.start('音声入力を再開した話を書きたい', [{ name: 'a.png', data: png }])
+  const id = startGenan('音声入力を再開した話を書きたい', [{ name: 'a.png', data: png }])
   assert.equal(studio.view(id).turn, 'claude')
   await idle(id)
   const v = studio.view(id)
@@ -171,7 +174,7 @@ test('表: 話者が起こすイベントを、原案・発表のプロット・
   })
   out(shippedNote)
   const flows: Record<string, { open: () => Promise<string>; decide: [string, unknown]; wait: (id: string) => void }> = {
-    原案: { open: async () => studio.start('まとめて'), decide: ['decide-genan', {}], wait: (id) => writeProposals(id, (p) => (p.genan = { view: '#待つ', stories: [{ text: 'x' }] })) },
+    原案: { open: async () => startGenan('まとめて'), decide: ['decide-genan', {}], wait: (id) => writeProposals(id, (p) => (p.genan = { view: '#待つ', stories: [{ text: 'x' }] })) },
     プロット: { open: async () => studio.make(src, 'talk'), decide: ['decide-plot', { decided: { plot: PLOT, scope: 'internal' } }], wait: (id) => writeProposals(id, (p) => (p.plots = [{ ...PLOT, question: '#待つ' }])) },
     原稿: {
       open: async () => {
@@ -253,7 +256,7 @@ test('表: 話者が起こすイベントを、原案・発表のプロット・
 })
 
 test('原案は、見方と支える話がそろわないと決められない。話を足すと開き直り、前に決めた中身は残る', async () => {
-  const id = studio.start('まとめて')
+  const id = startGenan('まとめて')
   await idle(id)
   await assert.rejects(studio.press(id, 'decide-genan', { decided: { genan: { view: '', stories: [] } } }), /見方/)
   await assert.rejects(studio.press(id, 'decide-genan', { decided: { genan: { view: '見方', stories: [] } } }), /支える話/)
@@ -350,7 +353,7 @@ test('指摘は採るか見送るかを話者が選ぶ。採ったものだけ�
 })
 
 test('確かめている間に止めると、あとから届いた答えは捨てる。失敗したら理由を出して話者の番に戻す', async () => {
-  const id = studio.start('x')
+  const id = startGenan('x')
   await idle(id)
   writeProposals(id, (p) => (p.genan = { view: '#待つ', stories: [{ text: 'x' }] }))
   await studio.press(id, 'review', { by: 'fable' })
@@ -408,6 +411,38 @@ test('外に出さないと決めた言い方が話者の言葉に残ってい�
   const plot = { reader: { who: 'x' }, question: 'q', opening: 'o', move: { before: 'b', event: 'e', after: 'a' }, ending: 'e', voice: ['yatai で働き方を変えた'] }
   await assert.rejects(studio.press(id, 'decide-plot', { decided: { plot } }), /yatai/)
   assert.equal(readWork(id).work.step, 'plot')
+})
+
+test('発表は原案を挟まずにプロットから始まり、外に出さない範囲を聞くまで絵コンテに進めない', async () => {
+  const id = studio.start('BuriKaigi で 20 分、AI と作る発表の話をしたい', [], undefined, 'talk')
+  await idle(id)
+  const w = readWork(id).work
+  assert.equal(w.kind, 'talk')
+  assert.equal(w.step, 'plot')
+  assert.equal(w.from, undefined)
+  const sys = systemPrompt(w, 'plot', true)
+  assert.ok(sys.includes('外に出さない範囲を、最初の返事で 1 回だけ聞く'))
+  assert.ok(!sys.includes('下の原案'))
+  await assert.rejects(studio.press(id, 'decide-plot', { decided: { plot: PLOT, scope: 'internal' }, talkDir: '2026_12_31_z_直接' }), /外に出さない範囲をまだ聞いていません/)
+  writeProposals(id, (p) => (p.ng = ['『yatai』']))
+  await assert.rejects(studio.press(id, 'decide-plot', { decided: { plot: { ...PLOT, voice: ['yatai で働き方を変えた'] }, scope: 'internal' }, talkDir: '2026_12_31_z_直接' }), /yatai/)
+  await studio.press(id, 'decide-plot', { decided: { plot: PLOT, scope: 'internal' }, talkDir: '2026_12_31_z_直接' })
+  const done = readWork(id).work
+  assert.equal(done.step, 'storyboard')
+  assert.deepEqual(done.decided.ng, ['『yatai』'])
+  assert.equal(readProposals(id).proposals.ng, undefined)
+  assert.ok(systemPrompt(done, 'storyboard', true).includes('『yatai』'))
+})
+
+test('外に出さない範囲は無いと答えれば、原案の無い発表も絵コンテに進める。原案から作った発表は聞かない', async () => {
+  const id = studio.start('社内勉強会で 10 分', [], undefined, 'talk')
+  await idle(id)
+  await studio.press(id, 'decide-plot', { decided: { plot: PLOT, scope: 'internal', ng: [] }, talkDir: '2026_12_31_z_無い' })
+  assert.deepEqual(readWork(id).work.decided.ng, [])
+  const legacy = await made('talk')
+  assert.ok(!systemPrompt(readWork(legacy).work, 'plot', true).includes('外に出さない範囲を、最初の返事で'))
+  await studio.press(legacy, 'decide-plot', { decided: { plot: PLOT, scope: 'internal' }, talkDir: '2026_12_31_z_原案' })
+  assert.equal(readWork(legacy).work.step, 'storyboard')
 })
 
 test('原案で外に出さないと決めた言い方が原稿に残っていると、公開の準備に進めない', async () => {
@@ -511,6 +546,11 @@ test('シリーズに付けた原案から作った本編が、シリーズに�
   await idle(note)
   assert.ok(studio.series()[0].works.some((w) => w.id === note))
   assert.equal(studio.home().next?.what, '選手権')
+  // 原案を挟まずに始めた記事と発表は、作品そのものをシリーズに入れる
+  const talk = studio.start('続きの発表', [], undefined, 'talk')
+  await idle(talk)
+  await studio.press(talk, 'set-series', { series: s.id })
+  assert.ok(studio.series()[0].works.some((w) => w.id === talk))
 })
 
 test('スライドを作る段と直す段では、他のトークを読ませない。自分のトークと、ほかの段は拒まない', () => {
@@ -538,7 +578,7 @@ test('プロットの欄がそろわないと絵コンテへ進めない。進�
 })
 
 test('Claude の作業中は進む操作も原稿の直しも受け付けない', async () => {
-  const id = studio.start('テスト #待つ')
+  const id = startGenan('テスト #待つ')
   await assert.rejects(studio.press(id, 'decide-genan'), /作業中/)
   assert.throws(() => studio.editProposals(id, { asks: ['x'] }), /作業中/)
   studio.stop(id)
@@ -549,7 +589,7 @@ test('Claude の作業中は進む操作も原稿の直しも受け付けない'
 })
 
 test('候補のファイルが YAML として読めなくなったら、実行の前の形に戻して知らせる', async () => {
-  const id = studio.start('最初')
+  const id = startGenan('最初')
   await idle(id)
   studio.say(id, { text: '直して #壊す' })
   await idle(id)
@@ -558,7 +598,7 @@ test('候補のファイルが YAML として読めなくなったら、実行�
 })
 
 test('途中で終わったら 1 回だけやり直し、それでもだめなら理由を出して話者の番にする', async () => {
-  const id = studio.start('だめ #失敗')
+  const id = startGenan('だめ #失敗')
   await idle(id)
   const chat = readChat(id)
   assert.ok(chat.some((c) => /もう一度だけ試します/.test(c.text)))
@@ -567,7 +607,7 @@ test('途中で終わったら 1 回だけやり直し、それでもだめな�
 })
 
 test('話者が直した所は次の実行に添え、返事が終わったら消す', async () => {
-  const id = studio.start('最初')
+  const id = startGenan('最初')
   await idle(id)
   studio.outsideChange(id, 'notes/x/index.md')
   assert.equal(readWork(id).work.changes?.length, 1)
@@ -579,7 +619,7 @@ test('話者が直した所は次の実行に添え、返事が終わったら�
 })
 
 test('studio が止まって終わりの記録が無い実行は、起動時に中断したことにする', () => {
-  const id = studio.start('x')
+  const id = startGenan('x')
   appendRun(id, { id: 'zz', type: 'start', step: 'genan', what: 'claude' })
   studio.recover()
   assert.ok(readChat(id).some((c) => /中断しました/.test(c.text)))
@@ -611,7 +651,7 @@ test('進む操作の表は、記事と発表で全ステップをつなぐ', ()
 test('ネタは neta/ に Markdown で入り、作品にしたら一覧から消える', () => {
   const file = addNeta('発表資料を AI にも届ける')
   assert.ok(listNeta().some((n) => n.file === file))
-  const id = studio.start('発表資料を AI にも届ける', [], file)
+  const id = startGenan('発表資料を AI にも届ける', [], file)
   assert.ok(!listNeta().some((n) => n.file === file))
   assert.equal(readWork(id).work.seed, file)
   const other = addNeta('別のネタ')
@@ -633,7 +673,7 @@ test('表の外の操作 (公開・記録) も、押せない状態ならサー�
 })
 
 test('前の実行が止まったら、終わったら送る文は送らずに残す', async () => {
-  const id = studio.start('だめ #失敗')
+  const id = startGenan('だめ #失敗')
   studio.say(id, { text: 'あとで送る文' })
   await idle(id)
   const v = studio.view(id)
@@ -657,7 +697,7 @@ test('画面を閉じていた間に外で直したファイルも、次の実�
 })
 
 test('続きのセッションでは材料を作品の文脈に入れない (キャッシュを効かせる)', async () => {
-  const id = studio.start('最初の話はとても大事な材料')
+  const id = startGenan('最初の話はとても大事な材料')
   await idle(id)
   studio.say(id, { text: '次の話' })
   await idle(id)
@@ -803,7 +843,7 @@ test('公開した記事に追記すると、アーカイブを原稿の置き�
 })
 
 test('「止めて送る」は走っている実行を止め、待たせずに新しい文を送る', async () => {
-  const id = studio.start('長い作業 #待つ')
+  const id = startGenan('長い作業 #待つ')
   await new Promise((r) => setTimeout(r, 300))
   studio.say(id, { text: '割り込む文', mode: 'interrupt' })
   await idle(id, 15000)
@@ -813,7 +853,7 @@ test('「止めて送る」は走っている実行を止め、待たせずに�
 })
 
 test('同時に走らせるのは 2 本まで。3 本目は順番待ちになり、前が終わると走る', async () => {
-  const ids = [studio.start('ひとつめ #待つ'), studio.start('ふたつめ #待つ'), studio.start('みっつめ')]
+  const ids = [startGenan('ひとつめ #待つ'), startGenan('ふたつめ #待つ'), startGenan('みっつめ')]
   assert.equal(studio.view(ids[2]).live.state, 'queued')
   studio.stop(ids[0])
   const end = Date.now() + 8000
@@ -932,7 +972,7 @@ test('スライドの段でも見てもらえる。Fable には、話者がこ�
 })
 
 test('返事は、道具を使う前に書いた段も含めて会話に残す (最後の段だけだと、前に書いた問いが消える)', async () => {
-  const id = studio.start('話す #二段')
+  const id = startGenan('話す #二段')
   await idle(id)
   const reply = readChat(id).filter((c) => c.role === 'claude').at(-1)!.text
   assert.ok(reply.includes('1. 先に書いた問いです') && reply.includes('最後の段。'), reply)

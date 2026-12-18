@@ -1,7 +1,7 @@
-// 原案の一覧と、まだ原案にしていないネタ。原案ごとに、そこから作ったものを並べる
+// ネタ帳と、前に作った原案。新しい作品は原案を挟まずに始めるので、原案は 2026-12 より前に作ったものだけ。原案ごとに、そこから作ったものを並べる
 import { ArrowRight, Sprout, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { Badge, Button, EmptyState, EmptyStateDescription, EmptyStateTitle, Heading, Skeleton, toast } from 'takibi-design-system'
+import { Badge, Button, EmptyState, EmptyStateTitle, Heading, Skeleton, toast } from 'takibi-design-system'
 import { KIND_LABEL } from '../../shared/types'
 import { Composer } from '../components/Composer'
 import { Markdown } from '../components/Markdown'
@@ -14,19 +14,19 @@ export function Genans({ onChange }: { onChange: () => void }) {
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex max-w-[960px] flex-col gap-12 px-4 py-8 md:px-6">
+        <NetaList onChange={onChange} />
         <section className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
-            <Heading level={1} size="xl">
-              原案
+            <Heading level={2} size="lg">
+              前に作った原案
             </Heading>
-            <p className="text-fg-muted">あなたの見方と、それを支える話です。1 つの原案から、記事も発表も作れます</p>
+            <p className="text-sm text-fg-muted">いまは原案を挟まずに、記事はインタビューから、発表はプロットから始めます。前に決めた原案からも、記事と発表を作れます</p>
           </div>
           {error && <p className="text-danger">{error}</p>}
           {!data && !error && <Skeleton className="h-32" />}
           {data?.length === 0 && (
             <EmptyState variant="compact">
-              <EmptyStateTitle>原案はまだありません</EmptyStateTitle>
-              <EmptyStateDescription>「やること」の欄で話すと、ここに溜まります</EmptyStateDescription>
+              <EmptyStateTitle>原案はありません</EmptyStateTitle>
             </EmptyState>
           )}
           <ul className="flex flex-col divide-y divide-line-subtle">
@@ -56,7 +56,6 @@ export function Genans({ onChange }: { onChange: () => void }) {
             ))}
           </ul>
         </section>
-        <NetaList onChange={onChange} />
       </div>
     </div>
   )
@@ -76,10 +75,10 @@ function NetaList({ onChange }: { onChange: () => void }) {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <Heading level={2} size="lg">
+        <Heading level={1} size="xl">
           ネタ帳
         </Heading>
-        <p className="text-sm text-fg-muted">思いつきの一言です。原案にするまで、Claude は動きません</p>
+        <p className="text-sm text-fg-muted">思いつきの一言です。記事か発表にするまで、Claude は動きません</p>
       </div>
       <Composer
         rows={2}
@@ -101,9 +100,13 @@ function NetaList({ onChange }: { onChange: () => void }) {
             </div>
             <NetaBody text={n.text} title={n.title} />
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" onClick={() => void run(async () => navigate(`/works/${(await api.start(n.text, [], n.file)).id}`))}>
+              <Button size="sm" variant="secondary" onClick={() => void run(async () => navigate(`/works/${(await api.start(n.text, [], n.file, 'note')).id}`))}>
                 <Sprout aria-hidden />
-                原案にする
+                記事にする
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => void run(async () => navigate(`/works/${(await api.start(n.text, [], n.file, 'talk')).id}`))}>
+                <Sprout aria-hidden />
+                発表にする
               </Button>
               <Button size="sm" variant="ghost" className="ml-auto" onClick={() => void run(() => api.trashNeta(n.file))}>
                 <Trash2 aria-hidden />

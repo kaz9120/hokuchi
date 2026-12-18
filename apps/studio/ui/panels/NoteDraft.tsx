@@ -2,7 +2,7 @@
 // lint の指摘と、話した記録に無い数字は、段落の横に出す
 import { TriangleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Badge, Textarea, toast } from 'takibi-design-system'
+import { Badge, Button, Textarea, toast } from 'takibi-design-system'
 import type { Block, Finding, NoteView } from '../../shared/types'
 import { api, fileUrl } from '../lib/api'
 import type { WorkCtx } from '../pages/Work'
@@ -19,9 +19,10 @@ export function NoteDraft({ ctx }: { ctx: WorkCtx }) {
     <Frame
       ctx={ctx}
       title="原稿"
-      lead={ctx.view.revising ? '公開した本文は書き換えず、最後に追記します' : '初稿は、プロットだけから書いています。足したい話があれば、会話で話してください'}
+      lead={ctx.view.revising ? '公開した本文は書き換えず、最後に追記します' : ctx.view.work.decided.interview ? 'インタビューで集めた材料と話した記録から書いています。直したい段落を指して話してください' : '初稿は、プロットだけから書いています。足したい話があれば、会話で話してください'}
       footer={<Advance ctx={ctx} action="to-publish" label={ctx.view.revising ? '追記を公開する' : '公開の準備へ'} disabled={!note.blocks.length || ng > 0} hint={note.blocks.length ? `${note.total}字${ng ? `・外に出さない言い方が ${ng}か所に残っています` : ''}${errors ? `・lint の指摘 ${errors}件` : ''}` : undefined} />}
     >
+      {ctx.view.work.decided.interview && !ctx.view.revising && <Judged ctx={ctx} />}
       {ctx.view.work.decided.plot && <PlotCard plot={ctx.view.work.decided.plot} />}
       <PlotFix ctx={ctx} />
       <Section title="本文" hint={note.blocks.length ? '段落を押すと直せます' : ctx.locked ? 'Claude が書いています。書けた段落から出ます' : 'まだ原稿はありません'}>
@@ -135,5 +136,41 @@ function Rendered({ ctx, block: b }: { ctx: WorkCtx; block: Block }) {
         </span>
       )}
     </span>
+  )
+}
+
+/** インタビューから書いた原稿の判定。段落の材料の照合と、守ること 5 つ。直しの種類で、戻る段を選べる */
+function Judged({ ctx }: { ctx: WorkCtx }) {
+  const { work } = ctx.view
+  const j = work.judge
+  const status = !j ? 'まだ判定していません' : !j.fromOk ? '材料を指せない段落があります' : j.criteriaOk ? `守ること ${work.decided.criteria?.length ?? 0} つは、すべて はい` : j.failed?.length ? '守ることに「いいえ」が残っています' : '守ることを判定しています'
+  return (
+    <Section title="判定" hint={work.decided.core ? `何の記事か: ${work.decided.core}` : undefined}>
+      <p className="text-fg">{status}{j?.rounds ? ` (自動で直した回数 ${j.rounds})` : ''}</p>
+      {!!j?.failed?.length && (
+        <ul className="list-disc pl-5 text-sm text-fg-muted">
+          {j.failed.slice(0, 8).map((f, i) => (
+            <li key={i}>{f}</li>
+          ))}
+        </ul>
+      )}
+      <ul className="flex flex-col gap-1 text-sm text-fg-muted">
+        {(work.decided.criteria ?? []).map((c, i) => (
+          <li key={i}>・{c.text}</li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" size="sm" disabled={ctx.locked} onClick={() => void ctx.press('judge')}>
+          判定する
+        </Button>
+        <Button variant="ghost" size="sm" disabled={ctx.locked} onClick={() => void ctx.press('back-to-interview')}>
+          材料が足りない: インタビューに戻る
+        </Button>
+        <Button variant="ghost" size="sm" disabled={ctx.locked} onClick={() => void ctx.press('step-back')}>
+          守ること・何の記事かが違う: 決める段に戻る
+        </Button>
+      </div>
+      <p className="text-sm text-fg-subtle">言い方や温度が違うときは、段落を指して話してください。直した段落を見本に、ほかも合わせます</p>
+    </Section>
   )
 }

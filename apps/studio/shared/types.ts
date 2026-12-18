@@ -2,23 +2,27 @@
 // 作品の正は hokuchi-private/works/<id>/work.yaml。番は保存せず、実行の記録と作品の記録からサーバが導く
 
 import type { Reviewer, State } from './flow.ts'
+import type { Interview, InterviewProposal } from './interview.ts'
 
 /** 原案から、記事・発表 (本編) と予告編を作る。どれも会話を 1 本持つ「作品」として扱う */
 export type Kind = 'genan' | 'note' | 'talk' | 'trailer'
 export const KIND_LABEL: Record<Kind, string> = { genan: '原案', note: '記事', talk: '発表', trailer: '予告編' }
 
 /** ステップ。1 つのステップが 1 つのワークフローで、その中の状態は flow.ts の表で動く。話者が決めたときだけ次へ進む */
-export type Step = 'genan' | 'plot' | 'draft' | 'publish' | 'storyboard' | 'slides' | 'present' | 'trailer' | 'deliver'
+export type Step = 'genan' | 'interview' | 'decide' | 'plot' | 'draft' | 'publish' | 'storyboard' | 'slides' | 'present' | 'trailer' | 'deliver'
 
 export const STEPS: Record<Kind, Step[]> = {
   genan: ['genan'],
-  note: ['plot', 'draft', 'publish'],
+  // 記事は、話者に聞いて材料を集め (インタビュー)、守ることと核を選び (決める)、書く。プロットのカードに縮めてから書くと、中身を落とした (2026-12: 話した記録だけから書いた 19 の工程のどれも、カードから書いた初稿より公開版に近かった)
+  note: ['interview', 'decide', 'draft', 'publish'],
   talk: ['plot', 'storyboard', 'slides', 'present'],
   trailer: ['trailer', 'deliver'],
 }
 
 export const STEP_LABEL: Record<Step, string> = {
   genan: '原案',
+  interview: 'インタビュー',
+  decide: '決める',
   plot: 'プロット',
   draft: '原稿',
   publish: '公開',
@@ -116,9 +120,18 @@ export type Decided = {
   trailer?: Trailer
   scope?: Scope
   event?: EventInfo
-  /** 2026-12 より前の作品の「伝えたいこと」。新しい作品では使わない */
+  /** 何の記事かの一文。記事は「決める」の段で話者が候補から選ぶ (2026-12 より前の作品では「伝えたいこと」) */
   core?: string
+  /** 記事のインタビューで集めた材料。「決める」に進んだときの写し */
+  interview?: Interview
+  /** この記事で守ること。話者が候補から 5 つ選ぶ。書いたあと、書き手と別の AI が 1 つずつ はい / いいえ で判定する */
+  criteria?: Criterion[]
 }
+
+/** 記事で守ること。check は、書き手と別の AI が原稿を読んで はい / いいえ で答える問い */
+export type Criterion = { text: string; check: string }
+/** 守ることを選ぶ数。候補はこの倍よりやや多く出す */
+export const CRITERIA_COUNT = 5
 
 /** Claude が書く候補。画面はカードにして、選ぶ・直す・押すを出す */
 export type Proposals = {
@@ -150,6 +163,12 @@ export type Proposals = {
   prevent?: Prevent | null
   /** 要らなくなったファイル (中身のフォルダからの相対パス)。Claude は消せないので、話者が押してごみ箱へ移す */
   trash?: { path: string; note?: string }[]
+  /** 記事のインタビューで、最新の答えから分かったこと。サーバが引用を照らして interview.yaml に写し、消す */
+  interview?: InterviewProposal
+  /** 記事で守ることの候補 (12 個)。話者が 5 つ選ぶ */
+  criteria?: Criterion[]
+  /** 何の記事かの候補 (3 つ) */
+  cores?: { text: string; from?: string }[]
 }
 
 /** レビュー役の指摘。採るか見送るかを話者が選ぶ */
@@ -205,7 +224,14 @@ export type Work = {
   changes?: Change[]
   /** 作品を始めたネタ */
   seed?: string
+  /** 記事のインタビューに入った日時。問いの数はここから数える (決める段から戻ったら数え直す) */
+  interviewSince?: string
+  /** 記事の原稿の判定。サーバだけが書く。rounds は話者の 1 回の頼みのあとに自動で直した回数 */
+  judge?: Judge
 }
+
+/** 原稿の判定。from は段落の材料の照合、criteria は守ることの判定。hash の原稿に対する結果 */
+export type Judge = { hash?: string; rounds: number; fromOk?: boolean; criteriaOk?: boolean; failed?: string[] }
 
 /** 番。保存しない */
 export type Turn = 'claude' | 'you' | 'shipped' | 'dropped'
@@ -344,4 +370,18 @@ export type WorkView = {
   unpushed?: number
   /** 公開済みの記事に追記中 */
   revising?: boolean
+  /** 記事のインタビューの段の様子 */
+  interview?: InterviewView
+}
+
+export type InterviewView = {
+  state: Interview
+  /** 次に聞くことの 1 行 */
+  next: string
+  done: boolean
+  asked: number
+  limit: number
+  coverage: { filled: number; unknown: number; empty: number; skipped: number; total: number }
+  /** 前の実行で写せなかった案と理由 */
+  rejected: string[]
 }

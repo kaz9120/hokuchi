@@ -11,9 +11,11 @@ export type Advance = { action: string; from: Step; to?: Step; label: string; pr
 
 export const ADVANCES: Record<Kind, Advance[]> = {
   genan: [{ action: 'decide-genan', from: 'genan', label: 'この原案で決める', prompt: '' }],
-  // 記事は構成の段を挟まずに書く。先に見出しの順・厚く書く所・字数を決めて書かせると、決めずに書かせた原稿より伏せた比べで点が下がった (2026-11)。プロットが決めるのは、問いと答えと、どこが動くかだけ
+  // 記事は構成の段を挟まずに書く。先に見出しの順・厚く書く所・字数を決めて書かせると、決めずに書かせた原稿より伏せた比べで点が下がった (2026-11)。
+  // 書く前に決めるのは、守ること 5 つと何の記事か (核) だけ。守ることを話者が先に選ぶ工程は、話した記録から書いた 19 の工程の比べで、3 本の記事とも上位だった (2026-12)
   note: [
-    { action: 'decide-plot', from: 'plot', to: 'draft', label: 'このプロットで書く', prompt: 'プロットが決まった。記事を書いて' },
+    { action: 'decide-interview', from: 'interview', to: 'decide', label: '聞き終えて、決める段へ', prompt: 'インタビューを終えた。集めた材料から、この記事で守ることの候補 12 個と、何の記事かの候補 3 つを書いて' },
+    { action: 'decide-criteria', from: 'decide', to: 'draft', label: 'この 5 つと核で書く', prompt: '守ることと、何の記事かが決まった。記事を書いて' },
     { action: 'to-publish', from: 'draft', to: 'publish', label: '公開の準備へ', prompt: '原稿はこれでよい。公開の準備に進んでほしい。タイトル・タグ・置き場の名前・見出し画像のモチーフの案を書いて' },
   ],
   talk: [
@@ -30,6 +32,8 @@ export const advanceOf = (kind: Kind, step: Step) => ADVANCES[kind].find((a) => 
 /** 話者に求めることの既定の文。Claude が ask を書かなかったときに出す */
 const DEFAULT_ASK: Record<Step, string> = {
   genan: '見方が合っているかを読み、足りない話を話す',
+  interview: '問いに答える',
+  decide: '守ることを 5 つと、何の記事かを 1 つ選ぶ',
   plot: '誰に、どの問いで届けるかを選ぶ',
   draft: '原稿を読み、直したい所を指して話す',
   publish: 'タイトルと名前を選び、note に貼って公開した URL を貼る',

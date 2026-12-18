@@ -12,6 +12,11 @@ if (args[args.indexOf('--output-format') + 1] === 'json') {
   note({ stdin })
   if (stdin.includes('#失敗')) process.exit(3)
   if (stdin.includes('#待つ')) await wait()
+  // 守ることの判定は、「#いいえ」が原稿にあるときだけ外れを返す
+  if (stdin.includes('# 守ること') && !stdin.includes('#いいえ')) {
+    process.stdout.write(JSON.stringify({ result: '{"findings":[]}', total_cost_usd: 0.01 }))
+    process.exit(0)
+  }
   process.stdout.write(JSON.stringify({ result: '{"findings":[{"where":"案 1","rule":"問い","problem":"誰でも書ける","fix":"直す"}]}', total_cost_usd: 0.01 }))
   process.exit(0)
 }
@@ -27,7 +32,11 @@ if (prompt.includes('#失敗')) process.exit(3)
 if (prompt.includes('#待つ')) await wait()
 out({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: prompt.includes('#二段') ? '1. 先に書いた問いです' : '候補を書きました。' } } })
 out({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Write', input: { file_path: proposals } }] } })
-if (draft) writeFileSync(`${draft}/index.md`, '---\ntitle: 仮の題\n---\n\n本文を書いた。\n')
+if (draft) {
+  writeFileSync(`${draft}/index.md`, '---\ntitle: 仮の題\n---\n\n本文を書いた。\n')
+  // インタビューから書く記事は、段落ごとの材料も書く。e1 はテストが置く年表の出来事
+  if (/## 集めた材料/.test(system)) writeFileSync(`${draft}/from.yaml`, '- {p: 本文を書いた, from: [e1]}\n')
+}
 if (proposals) {
   const cur = readFileSync(proposals, 'utf8')
   if (prompt.includes('#壊す')) writeFileSync(proposals, cur + '\nasks: [ {text: 壊れ\n')

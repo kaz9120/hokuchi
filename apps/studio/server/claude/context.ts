@@ -8,9 +8,9 @@ import { KIND_LABEL, STEP_LABEL, ngOf, wantsOf } from '../../shared/types.ts'
 import { PRIVATE, places, repoRoot, shownDir } from '../infra/config.ts'
 import { designText } from '../store/design.ts'
 import { readRuns } from '../store/works.ts'
-import { chatFile, genanMaterialFile, listWorkIds, materialFile, materialOfStep, proposalsFile, readChat, readGenanMaterial, readMaterial, readWork, reviewFile, runsFile, workDir, workFile } from '../store/works.ts'
+import { chatFile, genanMaterialFile, listWorkIds, materialFile, proposalsFile, readChat, readGenanMaterial, readMaterial, readWork, reviewFile, runsFile, workDir, workFile } from '../store/works.ts'
 import { noteDir, talkDirOf } from '../store/places.ts'
-import { isSkeleton, SKELETON } from '../store/works.ts'
+import { readInterview } from '../store/interview.ts'
 
 /** 材料ファイルを全文で渡す上限。超えたら頭を落として、ファイルを読むよう伝える */
 const MATERIAL_LIMIT = 60_000
@@ -26,6 +26,19 @@ function phaseOf(work: Work, step: Step | 'shipped'): Phase {
   switch (step) {
     case 'genan':
       return { dir: 'shaping-ideas', file: 'genan', todo: '話した記録を原案にまとめ、proposals.yaml の genan に書く。深掘りの問いがあれば asks に 3 つまで書く (steps/genan.md の 4)。原案がもうあれば、話が増えた所と直された所だけを変える' }
+    case 'interview':
+      return {
+        dir: 'writing-note',
+        file: 'interview',
+        todo: [
+          '話者に 1 問ずつ聞いて、記事の材料を集める。1 回の返事で聞くのは 1 問だけ。',
+          `1. 話者の最新の答えと話した記録から分かったことを、proposals.yaml の interview に書く (形は下。引用は話者の言葉をそのまま写す)`,
+          `2. node --experimental-strip-types apps/studio/scripts/interview.ts ${workDir(work.id)} を動かし、写せない案と、次に聞くことを見る。写せない案は直すか外して、もう一度動かす`,
+          '3. 「次に聞くこと」の 1 つだけを問いにする。直前の答えを具体的に言い換えてから聞く。次に聞くことが無ければ、聞き終えたと伝え、ask に「聞き終えて、決める段へ」を押すよう書く',
+        ].join('\n'),
+      }
+    case 'decide':
+      return { dir: 'writing-note', file: 'decide', todo: '集めた材料から、この記事で守ることの候補 12 個を proposals.yaml の criteria に、何の記事かの候補 3 つを cores に書く' }
     case 'plot':
       return {
         dir: 'shaping-ideas',
@@ -35,16 +48,10 @@ function phaseOf(work: Work, step: Step | 'shipped'): Phase {
     case 'draft':
       if (work.revising) return { dir: 'writing-note', file: 'add', todo: `公開済みの記事 (${note}/index.md) に追記する。公開した本文は書き換えない` }
       {
-        // 原稿がまだ無ければ、骨組みだけを書いて止まる。切り口・長さ・構成の直しは、全文を書く前に骨組みで受ける (2026-12: 原稿の段の直しの多くが、書く前に決められることだった)
         const draft = work.note?.slug ? join(noteDir(work.note.slug), 'index.md') : ''
         const text = draft && existsSync(draft) ? readFileSync(draft, 'utf8') : ''
-        // 軽い記事・短い記事は骨組みを省く。1 回で公開できていた記事 (2026-12 の czb6・e7aj) の往復を増やさないため
-        const weight = work.decided.plot?.weight ?? ''
-        const short = /軽い|ゆる/.test(weight) || Number(weight.match(/(\d{3,5})\s*字/)?.[1] ?? Infinity) <= 1200
-        if (!text.trim() && short) return { dir: 'writing-note', file: 'draft', then: 'check', todo: `プロットから ${note}/index.md に記事を書く。骨組みは書かない` }
-        if (!text.trim()) return { dir: 'writing-note', file: 'draft', todo: `プロットから ${note}/index.md に骨組みを書いて止まる (手順の「骨組み」。1 行目に ${SKELETON})。本文は書かない` }
-        if (isSkeleton(text)) return { dir: 'writing-note', file: 'draft', then: 'check', todo: `${note}/index.md の骨組みに、話者の直しを入れてから、骨組みに沿って本文を書き、骨組みを置き換える` }
-        return { dir: 'writing-note', file: 'draft', then: 'check', todo: `${note}/index.md の原稿の、話者が頼んだ所だけを直す` }
+        if (!text.trim()) return { dir: 'writing-note', file: 'draft', then: 'check', todo: `集めた材料と話した記録から ${note}/index.md に記事を書き、段落ごとの材料を ${note}/from.yaml に書く` }
+        return { dir: 'writing-note', file: 'draft', then: 'check', todo: `${note}/index.md の原稿の、頼まれた所だけを直し、${note}/from.yaml を合わせる` }
       }
     case 'publish':
       return {
@@ -133,7 +140,9 @@ export function readDenyOf(work: Work, step: Step | 'shipped'): string[] {
 
 function stepDeny(work: Work, step: Step | 'shipped'): string[] {
   if (work.kind === 'note' && step === 'draft') {
-    const deny = [workFile(work.id), materialFile(work.id), genanMaterialFile(work.id), chatFile(work.id), runsFile(work.id), reviewFile(work.id), join(workDir(work.id), 'reviews.jsonl'), join(workDir(work.id), 'plots.yaml'), join(workDir(work.id), 'history') + '/', join(workDir(work.id), 'queue.json'), places.neta + '/']
+    // インタビューから書く記事は、話した記録 (material.md・genan.md) を読ませる。場面カードだけを渡すと、プロットのカードと同じく縮めて中身を落とすおそれがある (2026-12: 上位だった工程は、どれも話した記録の原文から書いていた)
+    const spoken = work.decided.interview ? [] : [materialFile(work.id), genanMaterialFile(work.id)]
+    const deny = [workFile(work.id), ...spoken, chatFile(work.id), runsFile(work.id), reviewFile(work.id), join(workDir(work.id), 'reviews.jsonl'), join(workDir(work.id), 'plots.yaml'), join(workDir(work.id), 'history') + '/', join(workDir(work.id), 'queue.json'), places.neta + '/']
     if (existsSync(places.works)) for (const e of readdirSync(places.works, { withFileTypes: true })) if (e.isDirectory() && e.name !== work.id) deny.push(join(places.works, e.name) + '/')
     // 同じ原案から作った発表の絵コンテにも、話したことの全文がある
     for (const id of listWorkIds()) {
@@ -196,7 +205,13 @@ function inputs(work: Work, step: Step | 'shipped', fresh: boolean): string {
   const plot = d.plot ? `## 決まったプロット (話者が選んだ。変えない)\n${yaml(d.plot)}` : ''
   // 原案の外に出さない範囲は、原案を読ませない記事の書き手にも渡す
   const ng = ngOf(d.genan).length ? `## 外に出さない範囲 (原案の ng。本文・画面・ノートに書かない)\n${ngOf(d.genan).map((x) => `- ${x}`).join('\n')}` : ''
-  if (work.kind === 'note' && step === 'draft' && !work.revising) return [plot, ng, own(materialOfStep(work.id, 'draft'))].filter(Boolean).join('\n\n')
+  const wantsLine = wantsOf(d.genan).length ? `## 話者が入れたいと言った話 (原案の wants)\n${wantsOf(d.genan).map((x) => `- ${x}`).join('\n')}` : ''
+  if (work.kind === 'note' && (step === 'interview' || step === 'decide' || (step === 'draft' && !work.revising))) {
+    const iv = step === 'draft' ? (d.interview ?? null) : readInterview(workDir(work.id)).state
+    const chosen = step === 'draft' ? [d.core ? `## 何の記事か (話者が選んだ核。変えない)\n${d.core}` : '', d.criteria?.length ? `## この記事で守ること (話者が選んだ。書いたあと、書き手と別の AI が check の問いで はい / いいえ を判定する)\n${yaml(d.criteria)}` : ''] : []
+    const told = readGenanMaterial(work.id)
+    return [ng, wantsLine, ...chosen, `## 集めた材料 (インタビューの状態。${step === 'interview' ? 'サーバが引用を照らして写したもの。あなたは proposals.yaml の interview に案を書く' : '話者の言葉から引用を照らして写したもの'})\n${iv ? yaml(iv) : '(まだ無い)'}`, told ? `## 原案のもとになった、話した記録 (原文)\n${fresh ? short(told, genanMaterialFile(work.id)) : '(この会話の中にある)'}` : '', own(short(readMaterial(work.id), materialFile(work.id)))].filter(Boolean).join('\n\n')
+  }
   // 入れたいと言った話は、文で頼むだけだとプロットで落ちる回があった。欄にして、プロットを立てる段に見出しで渡す
   const wants = step === 'plot' && wantsOf(d.genan).length ? `## 話者が入れたいと言った話 (原案の wants。1 つ目の案の path か move に全部入れる。out に回すなら、返事で理由を添えて聞く)\n${wantsOf(d.genan).map((x) => `- ${x}`).join('\n')}` : ''
   const parts = [ng, wants, d.genan ? `## 原案${work.kind === 'genan' ? ' (前に決めたもの)' : ' (始めたときの写し。変えない)'}\n${yaml(d.genan)}` : '', plot, d.trailer ? `## 決まった予告編\n${yaml(d.trailer)}` : '', d.core ? `## 伝えたいこと\n${d.core}` : '']
@@ -325,6 +340,22 @@ talkDir: 2027_01_08_タグ_演題   # 発表だけ
 picked: {trailer: 0}
 `,
   deliver: '',
+  interview: `interview:                   # 最新の答えと話した記録から分かったことだけ。前に写ったものは書き直さなくてよい。quote は話者の言葉 (話した記録) をそのまま写す。あなたの問いの文は引用しない
+  span: {from: 2020 年, to: 今, quote: …}          # 話の範囲。いつ・何から始まり、いつまでか
+  type: 感謝                 # 体験記 / 感謝 / やり方 / 考え / 振り返り / 紹介。話者が選んだら書く
+  weight: ふつう             # 軽い / ふつう / 重い。話者が選んだら書く
+  timeline: [{id: e1, when: 2020-12, what: 出来事を 1 文, quote: …}]
+  gaps: [{period: 2021〜2024 年, quote: 話者が「無い」と答えた言葉}]   # 穴に出来事が無いと答えたときだけ
+  scenes: [e1, e3]           # 話者が山場に選んだ出来事の id
+  slots: [{scene: c1, slot: after, text: 要約, quote: …}, {scene: c1, slot: who, unknown: true, quote: 覚えていない}]   # 場面は c1, c2 … (選んだ順)。slot は happened / proof / made / routine / before / after / stake / thought / said / seen / occasion / who
+  article: [{slot: arc, text: …, quote: …}]   # arc / link / common / thanks
+  closed: {text: …, quote: …}  # 最後の「聞き漏らしたことは」への答え
+`,
+  decide: `criteria:                     # 12 個。集めた材料のどれかに当たる、この記事に固有のもの
+  - {text: 守ること (1 文), check: 書き手と別の AI が原稿を読んで はい / いいえ で答えられる問い}
+cores:                        # 3 つ。何の記事かを 1 文で
+  - {text: …, from: c1}
+`,
   draft: PLOT_FIX,
   publish: `title: [{text: …, note: …}]
 tags: [エンジニア, …]

@@ -38,6 +38,7 @@ const { claudeArgs } = await import('../server/claude/runner.ts')
 const { systemPrompt, writableOf, readDenyOf } = await import('../server/claude/context.ts')
 const { turnOf, choresOf, askOf, ADVANCES } = await import('../server/flow/steps.ts')
 const { readWork, readChat, readProposals, appendRun, workFile, updateWork, writeProposals, keepFirstDraft } = await import('../server/store/works.ts')
+const { writeInterview, readInterview } = await import('../server/store/interview.ts')
 const { TABLE, STATES, EVENTS, refusal, stateOf } = await import('../shared/flow.ts')
 const { readDesign, addPrevent, editPrevent } = await import('../server/store/design.ts')
 const { saveSeries } = await import('../server/store/series.ts')
@@ -75,6 +76,29 @@ async function genan(text = '7月にツールを作って、10月に作り直し
 /** 原案から作った記事か発表 (プロットの案が出たところ) */
 async function made(kind: 'note' | 'talk', text = '') {
   const id = studio.make(await genan(), kind, text)
+  await idle(id)
+  return id
+}
+
+/** 聞き終えたインタビュー。軽い体験記で、山場 1 つの必須の欄が閉じている */
+const IV = {
+  type: '体験記' as const,
+  weight: '軽い' as const,
+  span: { from: '2026 年', to: '2026 年', quote: 'ツールを作って' },
+  timeline: [{ id: 'e1', when: '2026-07', what: 'ツールを作った', quote: 'ツールを作って' }],
+  gaps: [],
+  scenes: [{ id: 'c1', event: 'e1', slots: { happened: { text: '作った', quote: 'ツールを作って' }, proof: { unknown: true as const, quote: 'ツールを作って' }, after: { text: '作り直した', quote: '作り直した' }, thought: { text: '作り直した', quote: '作り直した' } } }],
+  article: {},
+  closed: { unknown: true as const, quote: '作り直した' },
+}
+const CRIT = Array.from({ length: 5 }, (_, i) => ({ text: `守ること ${i + 1}`, check: `判定の問い ${i + 1}` }))
+
+/** 記事を、インタビューを聞き終えた状態から「決める」を経て、原稿の段まで進める */
+async function drafted(id: string) {
+  writeInterview(join(PRIVATE, 'works', id), IV)
+  await studio.press(id, 'decide-interview')
+  await idle(id)
+  await studio.press(id, 'decide-criteria', { decided: { criteria: CRIT, core: '何の記事か' } })
   await idle(id)
   return id
 }
@@ -135,7 +159,7 @@ test('表: すべてのマスに、行き先か、起きない理由がある。
   for (const st of states.filter((s) => STATES[s].turn === 'ai')) assert.ok(!refusal(st, 'failed') && !refusal(st, 'stop'), `${st} は失敗と中止を受ける`)
 })
 
-test('表: 話者が起こすイベントを、原案・記事のプロットと原稿・予告編の全部のマスで起こし、表の行き先になるか、表の理由で断るかを確かめる', async () => {
+test('表: 話者が起こすイベントを、原案・発表のプロット・記事の原稿・予告編の全部のマスで起こし、表の行き先になるか、表の理由で断るかを確かめる', async () => {
   const T = { to: '記事', action: '読む', fact: '事実', leave: '問い', form: 'x' as const, text: '文' }
   const src = await genan()
   const shippedNote = studio.make(src, 'note')
@@ -147,13 +171,12 @@ test('表: 話者が起こすイベントを、原案・記事のプロットと
   out(shippedNote)
   const flows: Record<string, { open: () => Promise<string>; decide: [string, unknown]; wait: (id: string) => void }> = {
     原案: { open: async () => studio.start('まとめて'), decide: ['decide-genan', {}], wait: (id) => writeProposals(id, (p) => (p.genan = { view: '#待つ', stories: [{ text: 'x' }] })) },
-    プロット: { open: async () => studio.make(src, 'note'), decide: ['decide-plot', { decided: { plot: PLOT } }], wait: (id) => writeProposals(id, (p) => (p.plots = [{ ...PLOT, question: '#待つ' }])) },
+    プロット: { open: async () => studio.make(src, 'talk'), decide: ['decide-plot', { decided: { plot: PLOT, scope: 'internal' } }], wait: (id) => writeProposals(id, (p) => (p.plots = [{ ...PLOT, question: '#待つ' }])) },
     原稿: {
       open: async () => {
         const id = studio.make(src, 'note')
         await idle(id)
-        await studio.press(id, 'decide-plot', { decided: { plot: PLOT } })
-        return id
+        return drafted(id)
       },
       decide: ['to-publish', {}],
       wait: (id) => writeFileSync(join(PRIVATE, 'notes', readWork(id).work.note!.slug, 'index.md'), '---\ntitle: x\n---\n\n#待つ\n'),
@@ -262,31 +285,24 @@ test('原案から記事と発表を作れる。始めたときの写しを持�
   await assert.rejects(studio.press(src, 'drop'), /出どころ/, '作ったものがある原案はやめられない')
 })
 
-test('記事の書き手には、プロットだけを渡す。話した記録・原案・選ばなかった案は、渡さず、読ませない', async () => {
-  const id = await made('note', 'プロットの相談で話したこと')
-  await studio.press(id, 'decide-plot', { decided: { plot: PLOT } })
-  await idle(id)
+test('記事の書き手には、集めた材料・守ること・核と、話した記録を渡す。会話の記録・ほかの作品・同じ原案の絵コンテは読ませない', async () => {
+  const id = await drafted(await made('note', 'インタビューで答えたこと'))
   const w = readWork(id).work
   const sys = systemPrompt(w, 'draft', true)
-  assert.ok(sys.includes(PLOT.question) && sys.includes(PLOT.move.event))
-  assert.ok(!sys.includes('7月にツールを作って、10月に作り直した'), '話した記録を渡さない')
-  assert.ok(!sys.includes('プロットの相談で話したこと'), '前の段で話したことを渡さない')
-  assert.ok(!sys.includes(w.decided.genan!.view), '原案を渡さない')
-  assert.equal(readProposals(id).proposals.plots, undefined, '選ばなかった案を、書き手が読むファイルに残さない')
+  assert.ok(sys.includes('## 集めた材料') && sys.includes('ツールを作った'), '集めた材料を渡す')
+  assert.ok(sys.includes('守ること 1') && sys.includes('何の記事か'), '守ることと核を渡す')
+  assert.ok(sys.includes('7月にツールを作って、10月に作り直した'), '話した記録を渡す (カードに縮めて中身を落とさないため)')
+  assert.ok(sys.includes('インタビューで答えたこと'))
+  assert.ok(sys.includes('from.yaml'), '段落ごとの材料を書かせる')
   const deny = readDenyOf(w, 'draft')
-  for (const f of ['material.md', 'genan.md', 'chat.jsonl', 'work.yaml', 'plots.yaml']) assert.ok(deny.includes(join(PRIVATE, 'works', id, f)), f)
+  for (const f of ['chat.jsonl', 'work.yaml', 'runs.jsonl']) assert.ok(deny.includes(join(PRIVATE, 'works', id, f)), f)
+  for (const f of ['material.md', 'genan.md']) assert.ok(!deny.includes(join(PRIVATE, 'works', id, f)), `${f} は読める`)
   assert.ok(deny.includes(join(PRIVATE, 'works', w.from!) + '/'), '元の原案の作品')
-  assert.ok(!deny.includes(join(PRIVATE, 'works', id, 'proposals.yaml')), '候補のファイルは読める')
-  // 同じ原案から作った発表の絵コンテも読ませない
   const sib = studio.make(w.from!, 'talk')
   await idle(sib)
   await studio.press(sib, 'decide-plot', { decided: { plot: PLOT, scope: 'internal' }, talkDir: '2026_12_29_y_同じ原案' })
   await idle(sib)
   assert.ok(readDenyOf(w, 'draft').includes(join(PRIVATE, 'talks', '2026_12_29_y_同じ原案') + '/'))
-  // 原稿の段で話したことは渡す
-  studio.say(id, { text: '原稿を読んで話した直し' })
-  await idle(id)
-  assert.ok(systemPrompt(readWork(id).work, 'draft', true).includes('原稿を読んで話した直し'))
   // 絵コンテには全部渡す
   const talk = await made('talk')
   await studio.press(talk, 'decide-plot', { decided: { plot: PLOT, scope: 'internal' }, talkDir: '2026_12_30_x_試す' })
@@ -297,7 +313,7 @@ test('記事の書き手には、プロットだけを渡す。話した記録�
 })
 
 test('定義と 5 つの条件は、プロットの頼みとレビュー役が同じファイルから読む', async () => {
-  const id = await made('note')
+  const id = await made('talk')
   const c = readDesign().conditions
   assert.equal(c.length, 5)
   const sys = systemPrompt(readWork(id).work, 'plot', true)
@@ -310,9 +326,7 @@ test('定義と 5 つの条件は、プロットの頼みとレビュー役が�
 })
 
 test('指摘は採るか見送るかを話者が選ぶ。採ったものだけを新しいセッションで直し、本文に無い引用は出さない', async () => {
-  const id = await made('note')
-  await studio.press(id, 'decide-plot', { decided: { plot: PLOT } })
-  await idle(id)
+  const id = await drafted(await made('note'))
   const session = readWork(id).work.sessions?.draft
   await studio.press(id, 'review', { by: 'gemini' })
   assert.equal(studio.view(id).state, 'checking')
@@ -327,7 +341,8 @@ test('指摘は採るか見送るかを話者が選ぶ。採ったものだけ�
   await studio.press(id, 'choose-findings', { take: ['f1'] })
   await idle(id)
   assert.equal(readReview(id), null)
-  const call = readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).at(-1)
+  // 直したあと、守ることの判定も走るので、会話の頼みのうち最後のものを見る
+  const call = readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((l) => l.prompt).at(-1)
   assert.ok(call.prompt.includes('言い回しが硬い') && !call.prompt.includes('無い文への指摘'))
   assert.notEqual(readWork(id).work.sessions?.draft, session)
   assert.match(readFileSync(join(PRIVATE, 'works', id, 'reviews.jsonl'), 'utf8'), /"taken":\["f1"\]/)
@@ -387,7 +402,7 @@ test('話者が画面で公開に切り替えた発表は、Claude の案が社�
 })
 
 test('外に出さないと決めた言い方が話者の言葉に残っているプロットは、決められない', async () => {
-  const id = await made('note')
+  const id = await made('talk')
   updateWork(id, (w) => (w.decided.genan = { view: 'x', stories: [], ng: ['『yatai』'] }))
   const plot = { reader: { who: 'x' }, question: 'q', opening: 'o', move: { before: 'b', event: 'e', after: 'a' }, ending: 'e', voice: ['yatai で働き方を変えた'] }
   await assert.rejects(studio.press(id, 'decide-plot', { decided: { plot } }), /yatai/)
@@ -406,37 +421,24 @@ test('原案で外に出さないと決めた言い方が原稿に残ってい�
   await assert.rejects(() => studio.press(id, 'to-publish'), /外に出さないと決めた言い方/)
 })
 
-test('記事の書く段は、原稿が無ければ骨組みだけを書かせ、骨組みがあれば本文を書かせる。骨組みのままでは公開に進めない', async () => {
+test('インタビューから書く記事は、骨組みを書かずに本文を書かせ、原稿があれば頼んだ所だけを直させる', async () => {
   const id = await made('note')
   updateWork(id, (w) => {
     w.step = 'draft'
-    w.note = { slug: 'skeleton' }
-    w.decided.genan = { view: 'x', stories: [] }
+    w.note = { slug: 'from-interview' }
+    w.decided.interview = IV
   })
-  const dir = join(root, 'private', 'notes', 'skeleton')
+  const dir = join(root, 'private', 'notes', 'from-interview')
   mkdirSync(dir, { recursive: true })
-  assert.match(systemPrompt(readWork(id).work, 'draft', true), /骨組みを書いて止まる/)
-  assert.doesNotMatch(systemPrompt(readWork(id).work, 'draft', true), /check\.md/, '骨組みには検査をかけない')
-  writeFileSync(join(dir, 'index.md'), '---\ntitle: t\n---\n<!-- 骨組み -->\n全体: 約 800 字\n- 2024 年の勉強会。約 200 字\n')
-  assert.match(systemPrompt(readWork(id).work, 'draft', true), /骨組みに沿って本文を書き/)
-  const later = systemPrompt(readWork(id).work, 'draft', false)
-  assert.ok(later.includes('骨組みに沿って本文を書き') && later.includes('check.md'), '同じセッションの続きにも、本文と検査の指示が届く')
-  assert.ok(!studio.view(id).note!.findings.some((f) => f.rule === 'unknown-number'), '骨組みの字数や年に、数字の警告を出さない')
-  await assert.rejects(() => studio.press(id, 'to-publish'), /まだ骨組み/)
-  keepFirstDraft(id, join(dir, 'index.md'))
-  assert.ok(!existsSync(join(PRIVATE, 'works', id, 'first.md')), '骨組みは初稿として残さない')
+  const sys = systemPrompt(readWork(id).work, 'draft', true)
+  assert.match(sys, /記事を書き、段落ごとの材料を .*from\.yaml に書く/)
+  assert.doesNotMatch(sys, /骨組み/)
   writeFileSync(join(dir, 'index.md'), '---\ntitle: t\n---\n\n本文です。\n')
-  assert.match(systemPrompt(readWork(id).work, 'draft', true), /頼んだ所だけを直す/)
-  // 軽い記事は骨組みを省く
-  writeFileSync(join(dir, 'index.md'), '')
-  updateWork(id, (w) => (w.decided.plot = { ...PLOT, weight: '軽い記事。800 字くらい' }))
-  assert.match(systemPrompt(readWork(id).work, 'draft', true), /骨組みは書かない/)
+  assert.match(systemPrompt(readWork(id).work, 'draft', true), /頼まれた所だけを直し/)
 })
 
-test('骨組みのあとに初めて書けた本文を first.md に残し、あとの直しでは書き換えない', async () => {
-  const id = await made('note')
-  await studio.press(id, 'decide-plot', { decided: { plot: PLOT } })
-  await idle(id)
+test('初めて書けた本文を first.md に残し、あとの直しでは書き換えない', async () => {
+  const id = await drafted(await made('note'))
   const first = join(PRIVATE, 'works', id, 'first.md')
   assert.match(readFileSync(first, 'utf8'), /本文を書いた/)
   writeFileSync(first, '初稿のまま')
@@ -445,11 +447,11 @@ test('骨組みのあとに初めて書けた本文を first.md に残し、あ�
   assert.equal(readFileSync(first, 'utf8'), '初稿のまま')
 })
 
-test('原案の入れたい話は、プロットを立てる段に見出しで渡り、原稿の段には渡らない', () => {
+test('原案の入れたい話は、発表のプロットを立てる段と、記事の書く段に見出しで渡る (記事にはプロットが無いので、書き手に直接渡す)', () => {
   const w = createWork('note')
   w.decided.genan = { view: 'x', stories: [], wants: ['IT 業界への当たりが変わったヘビーな 1 年'] }
-  assert.ok(systemPrompt(w, 'plot', true).includes('## 話者が入れたいと言った話'))
-  assert.ok(!systemPrompt(w, 'draft', true).includes('IT 業界への当たり'))
+  assert.ok(systemPrompt({ ...w, kind: 'talk' }, 'plot', true).includes('## 話者が入れたいと言った話'))
+  assert.ok(systemPrompt(w, 'draft', true).includes('IT 業界への当たり'))
 })
 
 test('プロットが拾った過去の記事の本文は、照らし合わせの出どころに入る', () => {
@@ -468,9 +470,8 @@ test('原案の ng に『』で写した言い方が本文にあれば出し、�
 })
 
 test('予告編は本編から作り、4 つと文がそろわないと流せない。公開した本編に予告編が無ければ、やることに出す', async () => {
-  const note = await made('note')
-  await studio.press(note, 'decide-plot', { decided: { plot: PLOT } })
-  await idle(note)
+  // プロットの無い記事 (インタビューから書いた記事) からも作れる
+  const note = await drafted(await made('note'))
   assert.throws(() => studio.make(note, 'trailer'), /公開してから/, '開いてもらう URL がまだ無い')
   updateWork(note, (w) => {
     w.shipped = { at: '2026-12-10T00:00:00Z', by: 'note' }
@@ -481,7 +482,7 @@ test('予告編は本編から作り、4 つと文がそろわないと流せな
   await idle(id)
   assert.ok(!studio.home().undelivered.some((u) => u.id === note))
   const sys = systemPrompt(readWork(id).work, 'trailer', true)
-  assert.ok(sys.includes(PLOT.question) && sys.includes('本文を書いた'), 'プロットと本編を渡す')
+  assert.ok(sys.includes('本文を書いた'), '本編を渡す')
   await assert.rejects(studio.press(id, 'decide-trailer', { decided: { trailer: { to: '記事' } } }), /次にしてほしいこと/)
   await studio.press(id, 'decide-trailer', { decided: { trailer: { to: '記事', action: '読む', fact: '3か月で作り直した', leave: PLOT.question, form: 'x', text: '文' } } })
   assert.equal(readWork(id).work.step, 'deliver')
@@ -522,16 +523,16 @@ test('スライドを作る段と直す段では、他のトークを読ませ�
   assert.deepEqual(readDenyOf(w, 'storyboard'), [])
 })
 
-test('プロットの欄がそろわないと原稿へ進めない。進むと値を確定し、新しいセッションで次を頼む', async () => {
-  const id = await made('note')
-  await assert.rejects(studio.press(id, 'decide-plot', { decided: { plot: { ...PLOT, ending: '' } } }), /終わり/)
+test('プロットの欄がそろわないと絵コンテへ進めない。進むと値を確定し、新しいセッションで次を頼む', async () => {
+  const id = await made('talk')
+  await assert.rejects(studio.press(id, 'decide-plot', { decided: { plot: { ...PLOT, ending: '' }, scope: 'internal' } }), /終わり/)
   const before = readWork(id).work.sessions?.plot
-  await studio.press(id, 'decide-plot', { decided: { plot: PLOT } })
+  await studio.press(id, 'decide-plot', { decided: { plot: PLOT, scope: 'internal' } })
   const w = readWork(id).work
-  assert.equal(w.step, 'draft')
+  assert.equal(w.step, 'storyboard')
   assert.equal(w.decided.plot?.question, PLOT.question)
   await idle(id)
-  const after = readWork(id).work.sessions?.draft
+  const after = readWork(id).work.sessions?.storyboard
   assert.ok(after && after !== before, 'ステップごとにセッションを分ける')
 })
 
@@ -1006,13 +1007,86 @@ test('返事に残すのは、問いを含む前の返しと最後の返し。�
   assert.equal(replyOf(['Done.']), 'Done.')
 })
 
-test('記事のプロットの put に書いた過去の記事の画像は、プロットを決めると原稿の assets/ に写る', async () => {
+
+test('記事はインタビューから始まり、聞き終えるまで決める段に進めない。Claude の案は引用を照らして写し、照らせない案は理由を残す', async () => {
   const id = await made('note')
-  const dir = join(root, 'archive', '2025-11-30-old', 'assets')
-  mkdirSync(dir, { recursive: true })
-  writeFileSync(join(dir, 'sf.png'), 'png')
-  const plot = { reader: { who: '人' }, question: '問い', opening: 'a', move: { before: 'b', event: 'c', after: 'd' }, ending: 'e', put: ['StrengthsFinder の結果: articles/note/2025-11-30-old/assets/sf.png'] }
-  await studio.press(id, 'decide-plot', { decided: { plot } })
-  const { work } = readWork(id)
-  assert.ok(existsSync(join(PRIVATE, 'notes', work.note!.slug, 'assets', 'sf.png')))
+  const w = readWork(id).work
+  assert.equal(w.step, 'interview')
+  assert.ok(w.interviewSince, '問いの数を数え始めた時')
+  const first = readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((l) => l.prompt).at(-1)
+  assert.match(first.prompt, /インタビューを始めて/)
+  assert.match(first.system, /scripts\/interview\.ts/, '次に聞くことをプログラムに決めさせる')
+  assert.match(studio.view(id).interview!.next, /いつ・何から始まり/)
+  await assert.rejects(studio.press(id, 'decide-interview'), /まだ聞き終えていません/)
+  // 次の実行で Claude が書いた案を、実行のあとにサーバが写す
+  writeProposals(id, (p) => (p.interview = { span: { from: '2026 年 7 月', to: '今', quote: '7月にツールを作って' }, timeline: [{ id: 'e1', when: '2026-07', what: 'ツールを作った', quote: '7月にツールを作って' }, { id: 'e2', when: '2026-08', what: '賞をもらった', quote: '賞をもらって嬉しかった' }] }))
+  studio.say(id, { text: '7月から今までの話です' })
+  await idle(id)
+  const { state, rejected } = readInterview(join(PRIVATE, 'works', id))
+  assert.equal(state.span?.from, '2026 年 7 月')
+  assert.deepEqual(state.timeline.map((e) => e.id), ['e1'])
+  assert.match(rejected.join('\n'), /賞をもらった/)
+  assert.equal(readProposals(id).proposals.interview, undefined, '写したら案を消す')
+  assert.equal(studio.view(id).interview!.asked, 2)
+})
+
+test('決める段は、守ること 5 つと核がそろわないと書けない。選ばなかった候補は書き手に残さない', async () => {
+  const id = await made('note')
+  writeInterview(join(PRIVATE, 'works', id), IV)
+  await studio.press(id, 'decide-interview')
+  await idle(id)
+  assert.equal(readWork(id).work.step, 'decide')
+  assert.deepEqual(readWork(id).work.decided.interview?.timeline, IV.timeline)
+  writeProposals(id, (p) => {
+    p.criteria = [...CRIT, { text: '選ばない', check: 'x' }]
+    p.cores = [{ text: '何の記事か' }]
+  })
+  await assert.rejects(studio.press(id, 'decide-criteria', { decided: { criteria: CRIT.slice(0, 4), core: '何の記事か' } }), /5 つ選んで/)
+  await assert.rejects(studio.press(id, 'decide-criteria', { decided: { criteria: CRIT, core: '' } }), /何の記事か/)
+  await studio.press(id, 'decide-criteria', { decided: { criteria: CRIT, core: '何の記事か' } })
+  assert.equal(readProposals(id).proposals.criteria, undefined)
+  await idle(id)
+  const w = readWork(id).work
+  assert.equal(w.step, 'draft')
+  assert.deepEqual(w.decided.criteria, CRIT)
+})
+
+test('原稿は、段落の材料を照らし、守ることを別の AI が判定してから話者に渡す。判定が通らない原稿は公開の準備に進めない', async () => {
+  const id = await drafted(await made('note'))
+  const w = readWork(id).work
+  assert.equal(w.judge?.fromOk, true)
+  assert.equal(w.judge?.criteriaOk, true)
+  const judged = readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((l) => l.stdin?.includes('# 守ること')).at(-1)
+  assert.ok(judged.stdin.includes('判定の問い 1') && judged.stdin.includes('本文を書いた'), '守ることの問いと原稿を渡す')
+  // 話者が段落を直すと、判定はいまの原稿のものではなくなる
+  const file = join(PRIVATE, 'notes', w.note!.slug, 'index.md')
+  writeFileSync(file, '---\ntitle: 仮の題\n---\n\n本文を書いた。直した。\n')
+  await assert.rejects(studio.press(id, 'to-publish'), /まだ判定していません/)
+  // 材料を指せない段落があると、自動で直させ、2 回で止める
+  writeFileSync(file, '---\ntitle: 仮の題\n---\n\n本文を書いた。\n\n材料の無い段落です。\n')
+  await studio.press(id, 'judge')
+  await idle(id)
+  assert.equal(readWork(id).work.judge?.fromOk, true, '偽物の Claude が書き直したので通る')
+  // 守ることが「いいえ」のままなら、5 回直して止め、指摘を話者に選ばせる
+  updateWork(id, (x) => (x.judge = { rounds: 5 }))
+  writeFileSync(file, '---\ntitle: 仮の題\n---\n\n本文を書いた。#いいえ\n')
+  writeFileSync(join(PRIVATE, 'notes', w.note!.slug, 'from.yaml'), '- {p: 本文を書いた, from: [e1]}\n')
+  updateWork(id, (x) => (x.judge = { rounds: 5 }))
+  ;(studio as any).judgeDraft(readWork(id).work)
+  await idle(id)
+  assert.equal(readWork(id).work.judge?.criteriaOk, false)
+  assert.equal(studio.view(id).state, 'choosing')
+})
+
+test('原稿から、材料が足りないときはインタビューに戻れる。集めた材料は残り、問いの数は数え直す', async () => {
+  const id = await drafted(await made('note'))
+  const since = readWork(id).work.interviewSince
+  await new Promise((r) => setTimeout(r, 5))
+  await studio.press(id, 'back-to-interview')
+  const w = readWork(id).work
+  assert.equal(w.step, 'interview')
+  assert.ok(w.interviewSince! > since!)
+  await idle(id)
+  assert.deepEqual(readInterview(join(PRIVATE, 'works', id)).state.timeline, IV.timeline)
+  assert.equal(studio.view(id).interview!.asked, 1)
 })

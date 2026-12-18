@@ -140,10 +140,11 @@ export function stateOf(f: Facts): State {
 
 // ---------------------------------------------------------------- レビュー役
 
-export type Reviewer = 'facts' | 'blind' | 'fable' | 'gemini'
+export type Reviewer = 'facts' | 'blind' | 'fable' | 'gemini' | 'criteria'
 export const REVIEWERS: Record<Reviewer, { label: string; hint: string }> = {
   facts: { label: '話した記録と照らす', hint: '記録に無い事実と、強めた言い切りを挙げます' },
   blind: { label: '事情を知らない AI に読んでもらう', hint: '問いと答えを隠して読ませ、伝わったかを見ます' },
   fable: { label: 'Fable に崩してもらう', hint: '定義と「防ぎたいこと」に外れている所を挙げます' },
   gemini: { label: 'Gemini に見てもらう', hint: '別の会社の AI の目で見ます' },
+  criteria: { label: '守ることで判定する', hint: '話者が選んだ 5 つを、書き手と別の AI が はい / いいえ で判定します' },
 }

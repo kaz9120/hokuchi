@@ -57,6 +57,8 @@ export const ALLOWED_TOOLS = [
   'Bash(node .claude/skills/crafting-presentation/scripts/rehearse.mjs:*)',
   'Bash(bun run typecheck)',
   'Bash(node apps/studio/scripts/check-yaml.mjs:*)',
+  // 記事のインタビューで、次に聞く欄をプログラムに決めさせる (apps/studio/scripts/interview.ts)
+  'Bash(node --experimental-strip-types apps/studio/scripts/interview.ts:*)',
   'Bash(bun run eyecatch:*)',
 ]
 

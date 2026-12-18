@@ -1,6 +1,8 @@
 // ステップごとの右の面を選ぶ
 import type { WorkCtx } from '../pages/Work'
+import { DecidePanel } from './Decide'
 import { GenanPanel } from './Genan'
+import { InterviewPanel } from './Interview'
 import { NoteDraft } from './NoteDraft'
 import { NotePublish } from './NotePublish'
 import { PlotPanel } from './Plot'
@@ -14,6 +16,10 @@ export function Panel({ ctx }: { ctx: WorkCtx }) {
   switch (w.step) {
     case 'genan':
       return <GenanPanel ctx={ctx} />
+    case 'interview':
+      return <InterviewPanel ctx={ctx} />
+    case 'decide':
+      return <DecidePanel ctx={ctx} />
     case 'plot':
       return <PlotPanel ctx={ctx} />
     case 'draft':

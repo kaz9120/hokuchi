@@ -6,8 +6,11 @@ import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
 import YAML from 'yaml'
 import { refusal, REVIEWERS, stateOf, type Event, type Reviewer, type State } from '../../shared/flow.ts'
-import type { Anchor, Card, FileChange, Genan, HomeView, Kind, Neta, Plot, Prevent, Proposals, SeriesView, ShelfItem, Step, Trailer, Undelivered, Work, WorkView } from '../../shared/types.ts'
-import { KIND_LABEL, STEPS, STEP_LABEL, mergePlot, wantsOf } from '../../shared/types.ts'
+import type { Anchor, Card, Criterion, FileChange, Genan, HomeView, Kind, Neta, Plot, Prevent, Proposals, Review, SeriesView, ShelfItem, Step, Trailer, Undelivered, Work, WorkView } from '../../shared/types.ts'
+import { CRITERIA_COUNT, KIND_LABEL, STEPS, STEP_LABEL, mergePlot, wantsOf } from '../../shared/types.ts'
+import { finished, mergeInterview } from '../../shared/interview.ts'
+import { askedIn, readInterview, spokenIn, viewOf, writeInterview } from '../store/interview.ts'
+import { createHash } from 'node:crypto'
 import { NOTES_CLI, PRIVATE, SITE_BUILD, SLIDES_URL, WRANGLER, gitRoot, places, repoRoot } from '../infra/config.ts'
 import { conflict, invalid } from '../infra/errors.ts'
 import { readText, writeText, yamlText } from '../infra/files.ts'
@@ -21,22 +24,9 @@ import { assetsDirOf, noteDir, talkDirOf } from '../store/places.ts'
 import { isSkeleton, appendChat, appendMaterial, appendRun, closeReview, readRuns, costOf, createWork, filesDir, genanMaterialFile, isWork, listWorkIds, madeDir, readMaterial, readChat, readProposals, readQueue, readReview, readWork, updateWork, workDir, workFile, writeProposals, writeReview } from '../store/works.ts'
 import { Conductor, type Job, type Kept } from './conductor.ts'
 import { advanceOf, askOf, choresOf, isOut, today, turnOf } from './steps.ts'
-import { REVIEWERS_OF, ngWords, startReview, takenText, unknownNumbers, unsaidVoice } from './review.ts'
+import { REVIEWERS_OF, fromIssues, ngWords, startReview, takenText, unknownNumbers, unsaidVoice } from './review.ts'
 import { hasBrowser, theSite } from '../infra/site.ts'
 import { MAX_PAGES, fetchPage, urlsIn, type Fetched } from '../infra/web.ts'
-
-/** プロットの put に書いた過去の記事の画像 (articles/note/<記事>/assets/<名前>) を、原稿の assets/ に写す。
- *  記事の書き手はファイルを写せないので、振り返りの記事で過去の画像を使うと、話者が画面の外で写すことになっていた (2026-12) */
-function copyArchiveImages(work: Work) {
-  const dest = join(noteDir(work.note!.slug), 'assets')
-  for (const line of work.decided.plot?.put ?? [])
-    for (const m of String(line).matchAll(/articles\/note\/([^/\s]+)\/assets\/([^\s)'"、。]+)/g)) {
-      const src = join(places.archive, m[1], 'assets', m[2])
-      if (!existsSync(src)) continue
-      mkdirSync(dest, { recursive: true })
-      if (!existsSync(join(dest, m[2]))) copyFileSync(src, join(dest, m[2]))
-    }
-}
 
 /** studio が取ったページの本文のファイル */
 const WEB_TEXT = /-web\d+\.md$/
@@ -72,10 +62,13 @@ export class Studio {
   private notify: Notify
   constructor(notify: Notify) {
     this.notify = notify
-    this.conductor = new Conductor((id) => {
-      notify(id)
-      notify('home')
-    })
+    this.conductor = new Conductor(
+      (id) => {
+        notify(id)
+        notify('home')
+      },
+      (id, step, ok) => this.afterRun(id, step, ok),
+    )
   }
 
   /** 走っているレビュー。止めたら消し、あとから届いた答えは捨てる */
@@ -138,6 +131,7 @@ export class Studio {
       chores,
       note,
       talk: work.kind === 'talk' ? this.talkOf(work) : undefined,
+      interview: work.kind === 'note' && work.step === 'interview' ? viewOf(workDir(id), work.interviewSince) : undefined,
       uncommitted: dirty,
       unpushed: work.shipped && work.recorded ? unpushedCount() : 0,
       revising: !!work.revising,
@@ -326,7 +320,7 @@ export class Studio {
     if (kind === 'note' || kind === 'talk') {
       if (src.kind !== 'genan') throw invalid('記事と発表は、原案から作ります')
       if (!src.decided.genan) throw invalid('先に原案を決めてください')
-      work = createWork(kind, { from: id, genanAt: src.settledAt ?? src.updatedAt })
+      work = createWork(kind, { from: id, genanAt: src.settledAt ?? src.updatedAt, ...(kind === 'note' ? { interviewSince: new Date().toISOString() } : {}) })
       updateWork(work.id, (w) => (w.decided.genan = src.decided.genan))
       writeText(genanMaterialFile(work.id), readMaterial(id))
       if (kind === 'note') ensureDraft(work.note!.slug, '')
@@ -352,7 +346,7 @@ export class Studio {
     if (text.trim() || files.length) this.say(work.id, { text, files })
     else {
       appendChat(work.id, { role: 'system', text: `${KIND_LABEL[src.kind]}「${titleOf(src)}」から始めました`, tone: 'step' })
-      this.conductor.ask(work.id, { prompt: kind === 'trailer' ? '本編から予告編を作りたい。案を書いて' : `原案から${KIND_LABEL[kind]}を作りたい。プロットを書いて`, step: work.step })
+      this.conductor.ask(work.id, { prompt: kind === 'trailer' ? '本編から予告編を作りたい。案を書いて' : kind === 'note' ? '原案から記事を作りたい。インタビューを始めて、最初の 1 問を聞いて' : `原案から${KIND_LABEL[kind]}を作りたい。プロットを書いて`, step: work.step })
     }
     this.notify('home')
     return work.id
@@ -397,6 +391,8 @@ export class Studio {
       w.dropped = null
       w.settledAt = null
     })
+    // 話者の新しい頼みのあとは、自動で直す回数を数え直す
+    if (work.judge?.rounds) updateWork(id, (w) => (w.judge = { ...w.judge!, rounds: 0 }))
     if (mode === 'interrupt') this.conductor.interrupt(id, job)
     else this.conductor.ask(id, job)
   }
@@ -494,6 +490,73 @@ export class Studio {
     this.conductor.stop(id)
   }
 
+  // ---------------------------------------------------------------- 記事のインタビューと、原稿の判定
+
+  /** Claude の実行のあと。インタビューの案を写し、原稿を判定する */
+  private afterRun(id: string, step: Step | 'shipped', ok: boolean) {
+    if (!ok || !isWork(id)) return
+    const { work } = readWork(id)
+    if (work.kind !== 'note' || work.dropped) return
+    if (step === 'interview') this.mergeProposed(work)
+    else if (step === 'draft' && work.decided.interview && !work.revising) this.judgeDraft(work)
+  }
+
+  /** Claude が書いたインタビューの案を、引用を照らして状態に写す。写せなかった案は理由と一緒に残し、次の実行と画面に見せる */
+  private mergeProposed(work: Work) {
+    const dir = workDir(work.id)
+    const proposal = readProposals(work.id).proposals.interview
+    const { state } = readInterview(dir)
+    const { next, rejected } = mergeInterview(state, proposal, spokenIn(dir))
+    writeInterview(dir, next, rejected)
+    if (proposal) writeProposals(work.id, (p) => delete p.interview)
+    this.notify(work.id)
+  }
+
+  /**
+   * 原稿を判定する。段落の材料を照らし (プログラム)、通ったら守ること 5 つを書き手と別の AI に判定させる。
+   * 外れていれば、話者に見せる前に自動で直させる。材料の照合は 2 回、守ることは 5 回までで止めて、話者に渡す
+   */
+  private judgeDraft(work: Work) {
+    const { id } = work
+    const text = (work.note?.slug && readText(draftFile(work.note.slug))) || ''
+    if (!text.trim()) return
+    const hash = hashOf(text)
+    const rounds = work.judge?.rounds ?? 0
+    const issues = fromIssues(work)
+    if (issues.length) {
+      updateWork(id, (w) => (w.judge = { hash, rounds: rounds + 1, fromOk: false, failed: issues }))
+      if (rounds < FROM_ROUNDS) {
+        appendChat(id, { role: 'system', text: `材料を指せない段落が ${issues.length} か所あります。直してもらいます`, tone: 'info' })
+        return this.conductor.ask(id, { prompt: `段落の材料を照らしたら、次の所が通らなかった。材料に無い文なら消すか聞く印に変え、材料があるなら from.yaml を合わせて。\n${issues.map((x) => `- ${x}`).join('\n')}`, step: 'draft', fresh: true })
+      }
+      appendChat(id, { role: 'system', text: `材料を指せない段落が残っています (${issues.length} か所)。原稿を読んで、直すか話してください`, tone: 'error' })
+      this.notify(id)
+      return
+    }
+    updateWork(id, (w) => (w.judge = { hash, rounds, fromOk: true }))
+    this.review(readWork(id).work, 'criteria', true)
+  }
+
+  /** 守ることの判定が返ったあと。すべて はい なら話者の番。外れていれば、回数の内なら自動で直させる */
+  private afterCriteria(id: string, review: Review) {
+    const { work } = readWork(id)
+    const judge = work.judge ?? { rounds: 0 }
+    if (!review.findings.length) {
+      updateWork(id, (w) => (w.judge = { ...judge, criteriaOk: true, failed: [] }))
+      appendChat(id, { role: 'system', text: `守ること ${CRITERIA_COUNT} つは、書き手と別の AI の判定ですべて「はい」でした`, tone: 'step' })
+      return
+    }
+    const failed = review.findings.map((f) => `${f.rule}: ${f.problem}`)
+    if (judge.rounds < CRITERIA_ROUNDS) {
+      updateWork(id, (w) => (w.judge = { ...judge, rounds: judge.rounds + 1, criteriaOk: false, failed }))
+      appendChat(id, { role: 'system', text: `守ることのうち ${review.findings.length} つが「いいえ」でした。直してもらいます (${judge.rounds + 1} 回目)`, tone: 'info' })
+      return this.conductor.ask(id, { prompt: takenText(review, review.findings.map((f) => f.id)), step: 'draft', fresh: true })
+    }
+    updateWork(id, (w) => (w.judge = { ...judge, criteriaOk: false, failed }))
+    writeReview(id, review)
+    appendChat(id, { role: 'system', text: `${CRITERIA_ROUNDS} 回直しても「いいえ」が残りました。指摘を選ぶか、原稿を読んで話してください`, tone: 'error' })
+  }
+
   // ---------------------------------------------------------------- 見てもらう
 
   private stopReview(id: string, say?: string) {
@@ -506,7 +569,7 @@ export class Studio {
     this.notify('home')
   }
 
-  private review(work: Work, by: Reviewer) {
+  private review(work: Work, by: Reviewer, auto = false) {
     const { id } = work
     const r = startReview(work, by)
     const mine = { by, stop: r.stop }
@@ -519,6 +582,7 @@ export class Studio {
         if (this.reviews.get(id) !== mine) return end('stopped', costUsd)
         this.reviews.delete(id)
         end('done', costUsd)
+        if (auto && by === 'criteria') return this.afterCriteria(id, review)
         if (review.findings.length) writeReview(id, review)
         appendChat(id, { role: 'system', text: review.findings.length ? `「${REVIEWERS[by].label}」の指摘が ${review.findings.length} 件あります` : `「${REVIEWERS[by].label}」の指摘はありませんでした`, tone: 'step' })
       })
@@ -611,6 +675,10 @@ export class Studio {
         const left = ngWords(work, readText(draftFile(work.note.slug)) ?? '')
         if (isSkeleton(readText(draftFile(work.note.slug)))) throw conflict('原稿がまだ骨組みです。骨組みでよければ「本文を書いて」と頼んでください')
         if (left.length) throw conflict(`原案で外に出さないと決めた言い方が原稿に残っています (${left.map((w) => `「${w}」`).join('・')})。直すか、原案の「外に出さない範囲」を変えてから進めてください`)
+        if (work.decided.interview) {
+          const why = unjudged(work)
+          if (why) throw conflict(why)
+        }
       }
       return this.advance(work, adv.to, adv.prompt, payload)
     }
@@ -799,10 +867,26 @@ export class Studio {
         this.notify(id)
         return
       }
+      case 'back-to-interview': {
+        updateWork(id, (w) => {
+          w.step = 'interview'
+          w.interviewSince = new Date().toISOString()
+        })
+        appendChat(id, { role: 'system', text: '材料を足すために「インタビュー」に戻りました。集めた材料はそのまま残っています', tone: 'step' })
+        return this.conductor.ask(id, { prompt: `話者が、原稿に材料が足りないと言ってインタビューに戻した。${String(payload.why ?? '').trim() ? `話者の言葉: ${String(payload.why).trim()}\n` : ''}足りない材料を 1 問ずつ聞いて`, step: 'interview', fresh: true })
+      }
+      case 'judge': {
+        updateWork(id, (w) => (w.judge = { ...(w.judge ?? {}), rounds: 0 }))
+        return this.judgeDraft(readWork(id).work)
+      }
       case 'step-back': {
         const steps = STEPS[work.kind]
         const prev = steps[steps.indexOf(work.step) - 1]
-        updateWork(id, (w) => (w.step = prev))
+        updateWork(id, (w) => {
+          w.step = prev
+          // インタビューに戻ったら、問いの数を数え直す。足りない材料を聞くための問いを、前の上限で断らないため
+          if (prev === 'interview') w.interviewSince = new Date().toISOString()
+        })
         appendChat(id, { role: 'system', text: `「${STEP_LABEL[prev]}」に戻りました`, tone: 'step' })
         return this.conductor.ask(id, { prompt: `話者がステップを「${STEP_LABEL[prev]}」に戻した。いまの中身を読み直し、このステップで直すべき所があれば候補を出して`, step: prev, fresh: true })
       }
@@ -873,12 +957,29 @@ export class Studio {
           w.talk = { ...w.talk, dir: w.talk?.dir ?? name }
         }
       }
+      if (w.step === 'interview') {
+        const dir = workDir(id)
+        const { state } = readInterview(dir)
+        const done = finished(state, askedIn(dir, w.interviewSince))
+        if (!done.ok) throw invalid(`まだ聞き終えていません。次に聞くこと: ${done.missing}`)
+        w.decided.interview = state
+      }
+      if (w.step === 'decide') {
+        const { criteria, core } = needCriteria(d.criteria, d.core)
+        w.decided.criteria = criteria
+        w.decided.core = core
+        w.judge = { rounds: 0 }
+      }
       if (w.step === 'trailer') w.decided.trailer = needTrailer(d.trailer)
       if (w.step === 'draft' && !(w.note?.slug && noteView(w)?.blocks.length)) throw invalid('原稿がまだありません')
       if (to) w.step = to
     })
     // 選ばなかった案は役目を終えたので外す。原稿の書き手に、選ばなかった案を読ませないためでもある
     writeProposals(id, (p) => {
+      if (work.step === 'decide') {
+        delete p.criteria
+        delete p.cores
+      }
       if (work.step === 'plot' || work.step === 'trailer') {
         if (p.plots) writeText(join(workDir(id), 'plots.yaml'), yamlText(p.plots))
         delete p.plots
@@ -894,7 +995,6 @@ export class Studio {
     })
     const { work: next } = readWork(id)
     if (next.kind === 'talk' && to === 'storyboard') prepareTalkDir(next)
-    if (next.kind === 'note' && to === 'draft' && next.note?.slug) this.write(id, () => copyArchiveImages(next))
     appendChat(id, { role: 'system', text: to ? `「${STEP_LABEL[to]}」に進みました` : '原案を決めました。記事や発表にできます', tone: 'step' })
     // 絵コンテに入るときは、プロットの置くもの (put) とイベントの URL を先に開いて画面を撮る。話者に同じ URL を貼り直させないため
     const urls = next.kind === 'talk' && to === 'storyboard' && hasBrowser() ? this.unfetched(next, [...(next.decided.plot?.put ?? []), next.decided.event?.url ?? ''].join('\n')) : []
@@ -1130,6 +1230,21 @@ export class Studio {
  * 表 (shared/flow.ts) の外の操作 (選ぶ・取り込む・記録する・サイトに出す) を、押してよい状態か確かめる。画面で押せなくしているが、サーバでも断る (409)。
  * 断る理由を返す。押してよければ null
  */
+/** 原稿の判定で自動で直す回数。材料の照合は 2 回、守ることは 5 回まで。超えたら話者に渡す (回数は見積もりで、確かめていない) */
+const FROM_ROUNDS = 2
+const CRITERIA_ROUNDS = 5
+const hashOf = (text: string) => createHash('sha1').update(text).digest('hex').slice(0, 12)
+
+/** インタビューから書いた記事を、公開の準備に進めない理由。いまの原稿で判定を通っていれば null */
+export function unjudged(work: Work): string | null {
+  const text = (work.note?.slug && readText(draftFile(work.note.slug))) || ''
+  const j = work.judge
+  if (!j || j.hash !== hashOf(text)) return 'いまの原稿はまだ判定していません。「判定する」を押してください'
+  if (!j.fromOk) return `材料を指せない段落があります: ${(j.failed ?? []).slice(0, 3).join(' / ')}`
+  if (!j.criteriaOk && j.rounds < CRITERIA_ROUNDS) return `守ることの判定が終わっていないか、「いいえ」が残っています: ${(j.failed ?? []).slice(0, 3).join(' / ')}`
+  return null
+}
+
 export function refuseAction(w: Work, action: string, busy: boolean, p: Proposals): string | null {
   const BUSY_OK = new Set(['send-held', 'drop-held', 'drop', 'no-trailer', 'set-series'])
   if (busy && !BUSY_OK.has(action)) return 'Claude かサーバが作業中です。終わってから押してください'
@@ -1157,6 +1272,8 @@ export function refuseAction(w: Work, action: string, busy: boolean, p: Proposal
     'trash-file': () => !!p.trash?.length,
     'keep-file': () => !!p.trash?.length,
     'step-back': () => !shipped && w.step !== STEPS[w.kind][0],
+    'back-to-interview': () => note && !shipped && !w.revising && (w.step === 'decide' || w.step === 'draft'),
+    judge: () => note && w.step === 'draft' && !w.revising && !!w.decided.interview,
     rework: () => talk && !!w.shipped && !w.reworking,
     export: () => talk,
     'set-series': () => w.kind === 'genan',
@@ -1193,6 +1310,15 @@ function needPlot(p?: Plot): Plot {
   lack([['届けたい人', p?.reader?.who], ['問い', p?.question], ['はじまり', p?.opening], ['動くところ (前)', p?.move?.before], ['動くところ (あったこと)', p?.move?.event], ['動くところ (後)', p?.move?.after], ['終わり', p?.ending]])
   if ((p!.path ?? []).filter(filled).length > 3) throw invalid('通り道は 3 つまでにしてください')
   return { ...p!, path: (p!.path ?? []).filter(filled) }
+}
+
+/** 守ること 5 つと、何の記事か (核) 1 つ。画面で話者が選んだ値 */
+function needCriteria(list: unknown, core: unknown): { criteria: Criterion[]; core: string } {
+  const criteria = (Array.isArray(list) ? list : []).map((c: any) => ({ text: String(c?.text ?? '').trim(), check: String(c?.check ?? '').trim() })).filter((c) => c.text && c.check)
+  if (criteria.length !== CRITERIA_COUNT) throw invalid(`守ることを ${CRITERIA_COUNT} つ選んでください (いま ${criteria.length} つ)`)
+  const text = String(core ?? '').trim()
+  if (!text) throw invalid('何の記事かを 1 つ選んでください')
+  return { criteria, core: text }
 }
 
 function needTrailer(t?: Trailer): Trailer {

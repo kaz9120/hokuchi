@@ -9,25 +9,27 @@ import { invalid } from '../infra/errors.ts'
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { readText, yamlText } from '../infra/files.ts'
-import { draftFile, parseDraft } from '../media/notes.ts'
+import { draftFile, noteView, parseDraft } from '../media/notes.ts'
+import YAML from 'yaml'
+import { isFilled, quoted, type ArticleSlotId, type SlotId } from '../../shared/interview.ts'
 import { boardFile } from '../media/talks.ts'
 import { archiveDir, listArchives } from '../store/archive.ts'
 import { designText } from '../store/design.ts'
-import { talkDirOf } from '../store/places.ts'
+import { noteDir, talkDirOf } from '../store/places.ts'
 import { readGenanMaterial, readMaterial, readProposals, workDir } from '../store/works.ts'
 
 /** ステップごとに頼めるレビュー役。スライドの見た目は話者の目で見る。スライドと出す前の段は、画面の言葉と話すこと (絵コンテ) を見てもらう */
 export const REVIEWERS_OF: Partial<Record<Step, Reviewer[]>> = {
   genan: ['facts', 'fable', 'gemini'],
   plot: ['blind', 'fable'],
-  draft: ['facts', 'blind', 'fable', 'gemini'],
+  draft: ['facts', 'blind', 'fable', 'gemini', 'criteria'],
   storyboard: ['facts', 'blind', 'fable', 'gemini'],
   slides: ['facts', 'fable', 'gemini'],
   present: ['facts', 'fable', 'gemini'],
   trailer: ['blind', 'fable', 'gemini'],
 }
 
-const NAME: Record<Step, string> = { genan: '原案', plot: 'プロット', draft: '記事の本文', publish: '記事の本文', storyboard: '発表の絵コンテ', slides: 'スライド', present: 'スライド', trailer: '予告編', deliver: '予告編' }
+const NAME: Record<Step, string> = { genan: '原案', interview: 'インタビュー', decide: '守ることの候補', plot: 'プロット', draft: '記事の本文', publish: '記事の本文', storyboard: '発表の絵コンテ', slides: 'スライド', present: 'スライド', trailer: '予告編', deliver: '予告編' }
 
 /** 見てもらう中身。まだ無ければ空 */
 export function targetOf(work: Work, p: Proposals = readProposals(work.id).proposals): string {
@@ -167,6 +169,20 @@ ${target}`
     return { ask: () => askClaude(prompt, MODEL, '照らし合わせ'), read: normal }
   }
   if (by === 'blind') return blindPlan(work, target)
+  if (by === 'criteria') {
+    const list = work.decided.criteria ?? []
+    const prompt = `次の記事の原稿が、書き手と話者が決めた「守ること」を満たしているかを、1 つずつ判定してください。判定は check の問いに はい / いいえ で答えます。好みや、もっと良くする案は挙げません。
+「いいえ」のものだけを findings に挙げます。rule には守ることの文を、problem には「いいえ」の理由を、quote には根拠の文を、fix には直す案を 1 つ書きます。すべて「はい」なら findings を空にします。
+
+${RETURN}
+
+# 守ること
+${list.map((c, i) => `${i + 1}. ${c.text}\n   check: ${c.check}`).join('\n')}
+${work.decided.core ? `\n# 何の記事か (話者が選んだ核)\n${work.decided.core}\n` : ''}
+# 原稿
+${target}`
+    return { ask: () => askClaude(prompt, MODEL, '守ることの判定'), read: normal }
+  }
   if (by === 'fable') {
     const prompt = `次の「${what}」を、下の${step === 'draft' || talkStep ? '「防ぎたいこと」' : '定義と「防ぎたいこと」'}に照らして、崩しにいってください。${ngOf(work.decided.genan).length ? '原案の ng (外に出さない範囲) に触れている所も挙げます。' : ''}
 ${step === 'plot' ? '問いは、5 つの条件を 1 つずつ確かめます。条件 4 は、書き手を別の人に替えた文を実際に作ってみて、同じ答えになるかで見ます。条件 5 は、その問いが人数を増やすために前提を下げていないかも見ます。\n' : ''}「見つけ方」のとおりに確かめ、外れている所だけを挙げてください。好みや、もっと良くする案は挙げません。点数と順位は付けません。案が複数あっても、どれが良いかは書きません。
@@ -297,7 +313,8 @@ export function startReview(work: Work, by: Reviewer): { done: Promise<Review & 
 /** 採った指摘を、会話の Claude への頼みにする */
 export function takenText(review: Review, ids: string[]): string {
   const list = review.findings.filter((f) => ids.includes(f.id))
-  return `レビューの指摘のうち、話者が採ったものを直して。採らなかった指摘と、ここに無い所は直さない。「直す案」は例なので、そのまま貼らなくてよい。\n\n${list.map((f, i) => `${i + 1}. ${[f.where, f.rule].filter(Boolean).join(' / ')}${f.quote ? `\n   - 箇所:「${f.quote}」` : ''}\n   - 指摘: ${f.problem}${f.fix ? `\n   - 直す案: ${f.fix}` : ''}`).join('\n')}`
+  const head = review.by === 'criteria' ? '話者が選んだ「守ること」の判定で、次が「いいえ」だった。直して。from.yaml も合わせる。' : 'レビューの指摘のうち、話者が採ったものを直して。'
+  return `${head}採らなかった指摘と、ここに無い所は直さない。「直す案」は例なので、そのまま貼らなくてよい。\n\n${list.map((f, i) => `${i + 1}. ${[f.where, f.rule].filter(Boolean).join(' / ')}${f.quote ? `\n   - 箇所:「${f.quote}」` : ''}\n   - 指摘: ${f.problem}${f.fix ? `\n   - 直す案: ${f.fix}` : ''}`).join('\n')}`
 }
 
 /** 原案の ng に『』で写した話者の言い方のうち、本文にあるもの。「」は外向けの言い方や話の名前に使うので見ない。書かないと言った話が言い方を変えずに残るのは、文の決まりだけでは防げなかった */
@@ -331,3 +348,59 @@ export function unknownNumbers(work: Work, text: string): string[] {
   return [...new Set(numbers(text))].filter((n) => !known.has(n))
 }
 
+
+/**
+ * インタビューから書いた原稿の、段落ごとの材料を照らす。書き手は notes/<名前>/from.yaml に、段落の頭と材料を書く:
+ *   - {p: 段落の頭の 10 字ほど, from: [c1.after, e3, "原文: 話者の言葉"]}
+ * 材料は、埋まった場面の欄 (c1.after)、年表の出来事 (e3)、話者の言葉の引用 (原文: …) のどれか。指せない段落を返す
+ */
+export function fromIssues(work: Work): string[] {
+  const slug = work.note?.slug
+  const iv = work.decided.interview
+  if (!slug || !iv) return []
+  const view = noteView(work)
+  const prose = (view?.blocks ?? []).filter((b) => b.kind === 'prose')
+  let map: { p?: unknown; from?: unknown }[] = []
+  try {
+    map = (YAML.parse(readText(join(noteDir(slug), 'from.yaml')) ?? '') ?? []) as typeof map
+  } catch {
+    return ['from.yaml が YAML として読めない']
+  }
+  if (!Array.isArray(map)) return ['from.yaml が一覧になっていない']
+  const flat = (s: unknown) => String(s ?? '').replace(/\s|[、。「」]/g, '')
+  const spoken = sourcesOf(work)
+  const issues: string[] = []
+  for (const b of prose) {
+    const body = flat(b.text)
+    const entry = map.find((m) => {
+      const head = flat(m?.p).slice(0, 10)
+      return head.length >= 4 && body.startsWith(head)
+    })
+    const label = `段落 ${b.n}「${b.text.slice(0, 16)}…」`
+    if (!entry) {
+      issues.push(`${label}: from.yaml に無い`)
+      continue
+    }
+    const refs = (Array.isArray(entry.from) ? entry.from : [entry.from]).map((x) => String(x ?? '').trim()).filter(Boolean)
+    if (!refs.length) issues.push(`${label}: 材料が書かれていない`)
+    for (const r of refs) {
+      const slot = r.match(/^(c\d+)\.(\w+)$/)
+      if (slot) {
+        const v = iv.scenes.find((s) => s.id === slot[1])?.slots[slot[2] as SlotId]
+        if (!isFilled(v)) issues.push(`${label}: ${r} は埋まっていない欄`)
+        continue
+      }
+      if (/^e\d+$/.test(r)) {
+        if (!iv.timeline.some((e) => e.id === r)) issues.push(`${label}: ${r} は年表に無い`)
+        continue
+      }
+      if (/^(arc|link|common|thanks)$/.test(r)) {
+        if (!isFilled(iv.article[r as ArticleSlotId])) issues.push(`${label}: ${r} は埋まっていない欄`)
+        continue
+      }
+      const quote = r.replace(/^原文[:：]\s*/, '')
+      if (!quoted(quote, spoken)) issues.push(`${label}: 「${quote.slice(0, 24)}」が話者の言葉に見つからない`)
+    }
+  }
+  return issues
+}

@@ -1,0 +1,120 @@
+{
+  "id": 199927554,
+  "key": "n5b712ed55d64",
+  "slug": "slug-n5b712ed55d64",
+  "type": "TextNote",
+  "status": "published",
+  "format": "4.0",
+  "name": "MOSH MCPで自分のサイトを作ってみた",
+  "description": "",
+  "body": "<p name=\"49f028bb-78c7-427e-9677-5a81c8f42dba\" id=\"49f028bb-78c7-427e-9677-5a81c8f42dba\"><a href=\"https://adventar.org/calendars/13046\" target=\"_blank\" rel=\"nofollow noopener\">MOSH Advent Calendar 2026</a> の 25 日目、最終日の記事です。</p><figure name=\"82581f18-966b-4e4f-9af3-512fc82de612\" id=\"82581f18-966b-4e4f-9af3-512fc82de612\" data-src=\"https://adventar.org/calendars/13046\" data-identifier=\"null\" embedded-service=\"oembed\" embedded-content-key=\"emb32a72c28ecf8\"> \n \n \n\n \n \n \n<a href=\"https://adventar.org\" target=\"_blank\" rel=\"nofollow noopener\">\nadventar.org\n</a>\n \n \n</figure><p name=\"9b17ef0f-a236-4bca-b50a-4e7d3605ff84\" id=\"9b17ef0f-a236-4bca-b50a-4e7d3605ff84\">MOSH には、AI からサービスを操作できる MOSH MCP があります。今回はこれを使ってプロフィールリンクを作り直し、会員サイトを作り、0 円の商品として公開するところまでやってみました。</p><p name=\"97742b87-fe7f-45eb-ad9c-882bb42da455\" id=\"97742b87-fe7f-45eb-ad9c-882bb42da455\">できあがったのが「AIと作る」という会員サイトです。無料なので、ぜひ購入して見てみてください！</p><figure name=\"8a62337a-6125-4eb8-9630-0c6e195479d1\" id=\"8a62337a-6125-4eb8-9630-0c6e195479d1\" data-src=\"https://mosh.jp/products/409dade1-dfa0-482b-8843-16ef79f91d10\" data-identifier=\"null\" embedded-service=\"external-article\" embedded-content-key=\"embd92a613c91ba\"> \n<a href=\"https://mosh.jp/products/409dade1-dfa0-482b-8843-16ef79f91d10\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong>\nAIと作る | 山本 一将\n</strong>\n<em>\n発表資料、個人開発、文章、将棋AI。AIと一緒に作ってきたものの、作り方とつまずいた所をまとめた無料の会員サイトです。 作\n</em>\n<em>\nmosh.jp\n</em>\n</a><a href=\"https://mosh.jp/products/409dade1-dfa0-482b-8843-16ef79f91d10\" rel=\"nofollow noopener\" target=\"_blank\"></a>\n\n \n</figure><h2 name=\"977bcbfe-868f-4f4a-ae0c-880062adcd19\" id=\"977bcbfe-868f-4f4a-ae0c-880062adcd19\">ずっと使ってみたかった</h2><p name=\"52c3e67d-d33d-411e-bda0-425898283c78\" id=\"52c3e67d-d33d-411e-bda0-425898283c78\">私は MOSH で会員サイトの開発チームのリードをしています。それなのに、MOSH MCP で何かを作ったことはありませんでした。</p><p name=\"bf7f0e68-acd7-4185-94a6-611d6d884bd4\" id=\"bf7f0e68-acd7-4185-94a6-611d6d884bd4\">MCP の開発に携わっていなかった、というのがシンプルな理由です。とはいえ MCP はすべての機能に関わるので、本当は触るべきでした。画面で機能を提供することがメインになっていて、MCP を使ったらどういう体験になるのかを試す時間も余裕もなかった、というのが正直なところです。</p><p name=\"ae5cb93d-8e19-4575-b790-31780991ee54\" id=\"ae5cb93d-8e19-4575-b790-31780991ee54\">MOSH MCP の仕組みは 3 日目の記事に書かれています。</p><figure name=\"7b55950f-7f1b-4a8d-811e-4600ce65dc7d\" id=\"7b55950f-7f1b-4a8d-811e-4600ce65dc7d\" data-src=\"https://zenn.dev/moshjp/articles/d4f9f6315fef25\" data-identifier=\"null\" embedded-service=\"external-article\" embedded-content-key=\"emb078cd75e4175\"> \n<a href=\"https://zenn.dev/moshjp/articles/d4f9f6315fef25\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong>\nMOSH MCPの今を語ろう\n</strong>\n<em>\n\n</em>\n<em>\nzenn.dev\n</em>\n</a><a href=\"https://zenn.dev/moshjp/articles/d4f9f6315fef25\" rel=\"nofollow noopener\" target=\"_blank\"></a>\n\n \n</figure><p name=\"78d6b305-bdc7-425e-91b6-fc249570aa51\" id=\"78d6b305-bdc7-425e-91b6-fc249570aa51\">MCP すごいと社内でも評判だったので、ずっと使ってみたいとは思っていました！</p><h2 name=\"55fa21e8-bffb-4c8a-985d-b2bf2acf004b\" id=\"55fa21e8-bffb-4c8a-985d-b2bf2acf004b\">Claude Code とつなぐ</h2><p name=\"d34ad5ad-eb61-4481-8a13-6e3645961059\" id=\"d34ad5ad-eb61-4481-8a13-6e3645961059\">普段使っている Claude Code に MOSH MCP を登録しました。</p><pre name=\"163a3df4-84bf-4db5-9d3e-75e44f8b51c6\" id=\"163a3df4-84bf-4db5-9d3e-75e44f8b51c6\"><code>claude mcp add --transport http mosh https://mcp.api.mosh.jp</code></pre><p name=\"f5abc1d6-6f3e-4782-ad43-940d3bc16b45\" id=\"f5abc1d6-6f3e-4782-ad43-940d3bc16b45\">`/mcp` から認証を選ぶと、ブラウザに許可の画面が出ます。開発用のアカウントを選んで許可しました。</p><figure name=\"df87c668-07cf-41da-aa05-c6ff73d7bcc8\" id=\"df87c668-07cf-41da-aa05-c6ff73d7bcc8\"><img src=\"https://assets.st-note.com/img/1798179585-uv5EhtINZW3s8CbenP6QUSOg.png\" alt=\"\" width=\"620\" height=\"433\"><figcaption></figcaption></figure><p name=\"8685c2ba-abbf-41a1-bb8e-319e2a4d2564\" id=\"8685c2ba-abbf-41a1-bb8e-319e2a4d2564\">MOSH が配布しているプラグインも入れました。プロフィールリンクや会員サイトの作り方を、AI に教えてくれるものです。</p><pre name=\"a9b6fbe3-7e9d-4d0c-bbfa-f25dc51cac54\" id=\"a9b6fbe3-7e9d-4d0c-bbfa-f25dc51cac54\"><code>/plugin marketplace add TheMoshInc/plugins\n/plugin install profile-link-builder-plugin@mosh-plugins\n/plugin install membership-site-builder-plugin@mosh-plugins</code></pre><h2 name=\"87ebf3b1-8c23-4975-9f39-d8edf8518b22\" id=\"87ebf3b1-8c23-4975-9f39-d8edf8518b22\">プロフィールリンクで本気を出す</h2><p name=\"f8a46f69-dcf5-4f2e-971f-022f8f0f1b0c\" id=\"f8a46f69-dcf5-4f2e-971f-022f8f0f1b0c\">もともとのプロフィールリンクはこうでした。</p><figure name=\"a734b5b6-302e-4ef9-abd3-99fbcac3a3b2\" id=\"a734b5b6-302e-4ef9-abd3-99fbcac3a3b2\"><img src=\"https://assets.st-note.com/img/1798179603-bB2ETZPaNzylJKe5rmnCivcw.png\" alt=\"\" width=\"620\" height=\"248\"><figcaption></figcaption></figure><p name=\"c7fe6978-ff36-4077-a7fa-a66c18ba78cc\" id=\"c7fe6978-ff36-4077-a7fa-a66c18ba78cc\">私の発信用のリポジトリには、これまでの note の記事や自分のブランドをまとめた文書が入っています。Claude Code はそれを読んで、名前や自己紹介の案を出してくれました。</p><p name=\"ebb28065-7e3c-4a10-8dfe-68887923620e\" id=\"ebb28065-7e3c-4a10-8dfe-68887923620e\">Claude Code の提案に加えて、Findy さんにしていただいたインタビュー、読んでほしい note の記事、発表資料、ラジオ、運営しているコミュニティなど、載せたいものを思いつくまま音声入力しました。</p><p name=\"5523998a-444e-4cc5-b4ba-f9f3d8b9ef10\" id=\"5523998a-444e-4cc5-b4ba-f9f3d8b9ef10\">すると、見出しで分けたカードの並びと自己紹介の文章がまとまって返ってきました。「全部OKです」と答えて反映してもらったのが、こちらです。</p><figure name=\"8dee7f1b-a4c9-4c3c-b6a8-28034712a6b9\" id=\"8dee7f1b-a4c9-4c3c-b6a8-28034712a6b9\"><a href=\"https://mosh.jp/mosh_kazu/profile\" target=\"_blank\" rel=\"nofollow noopener\"><img src=\"https://assets.st-note.com/img/1798179703-x60Bjr9HkTVSyOMpDAYdFvCs.png\" alt=\"\" width=\"620\" height=\"484\"></a><figcaption></figcaption></figure><p name=\"78d55cd8-5d13-436c-8833-223419cd8720\" id=\"78d55cd8-5d13-436c-8833-223419cd8720\">良い感じです！ レイアウトはこだわるとキリがないので、これでいくことにしました。画像をクリックするとアクセスすることができるので、ぜひ見てみてください〜！！</p><figure name=\"f6188fd1-862f-43b6-a0f4-8a36bf6e53ad\" id=\"f6188fd1-862f-43b6-a0f4-8a36bf6e53ad\" data-src=\"https://mosh.jp/mosh_kazu/profile\" data-identifier=\"null\" embedded-service=\"external-article\" embedded-content-key=\"emb582cdb261a76\"> \n<a href=\"https://mosh.jp/mosh_kazu/profile\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong>\n山本 一将｜焚き火を愛するエンジニア - MOSH\n</strong>\n<em>\n「こういうことってできないのかな」が「できた！」に変わる瞬間を、一つでも多くつくりたい。 MOSH株式会社のエンジニアリン\n</em>\n<em>\nmosh.jp\n</em>\n</a><a href=\"https://mosh.jp/mosh_kazu/profile\" rel=\"nofollow noopener\" target=\"_blank\"></a>\n\n \n</figure><h2 name=\"9bdc7925-cc7e-4437-a7a4-748484148d63\" id=\"9bdc7925-cc7e-4437-a7a4-748484148d63\">会員サイトを連載にする</h2><p name=\"0ba67a7c-148b-44e4-8a18-2362201836fb\" id=\"0ba67a7c-148b-44e4-8a18-2362201836fb\">次は会員サイトです。題材はこれまで note や登壇で話してきた「AI と作る」ことにしました。</p><p name=\"c4bdf7d7-d915-41b8-9b9a-3d8afd4d2f37\" id=\"c4bdf7d7-d915-41b8-9b9a-3d8afd4d2f37\">最初に作ってもらったのは、フォルダ 3 つに記事が 2 本ずつの小さなサイトです。見てみると、もっと長文でいいと思いました。そこで、こう頼みました。</p><figure name=\"ee21924c-ccf4-4465-a954-39b0425ea189\" id=\"ee21924c-ccf4-4465-a954-39b0425ea189\"><blockquote><p name=\"5b118d57-3488-4c31-9fb8-4e987ec12f88\" id=\"5b118d57-3488-4c31-9fb8-4e987ec12f88\">本気で、連載を書く気持ちで、大量にコンテンツが存在する会員サイトにしてみて良いかなと思います。コメントは有効にしたいかな。</p></blockquote><figcaption></figcaption></figure><p name=\"8b7228da-c176-456a-ae7a-72dfdf21d92e\" id=\"8b7228da-c176-456a-ae7a-72dfdf21d92e\">返ってきたのは、5 つのフォルダに 23 本の記事が並んだ会員サイトです。</p><figure name=\"349f6e51-a47e-41fc-866a-f405c1736b86\" id=\"349f6e51-a47e-41fc-866a-f405c1736b86\"><img src=\"https://assets.st-note.com/img/1798179958-1p2cD0luMm6n3bZejfX5GzTC.png\" alt=\"\" width=\"620\" height=\"433\"><figcaption></figcaption></figure><p name=\"a087e718-610c-458c-bfb2-56424f26fb4e\" id=\"a087e718-610c-458c-bfb2-56424f26fb4e\">記事は、私が公開してきた note と発表資料を元に、Claude が教材として書き直したものです。サムネイルもフォルダの並び順もコメントの設定も、画面では触っていません。</p><h2 name=\"4f6e5f2b-8779-42a9-8370-16c0b5456654\" id=\"4f6e5f2b-8779-42a9-8370-16c0b5456654\">0円の商品にして公開する</h2><p name=\"b422eee5-bc8f-40fa-ad49-5a75a0aa46e3\" id=\"b422eee5-bc8f-40fa-ad49-5a75a0aa46e3\">会員サイトは商品のプランにひも付けて届けます。ここも頼んだのは一言でした。</p><figure name=\"949838c8-1fc8-4590-91da-45181c3699b6\" id=\"949838c8-1fc8-4590-91da-45181c3699b6\"><blockquote><p name=\"f5d8a41e-d071-486d-a5fa-2e1a3f94177e\" id=\"f5d8a41e-d071-486d-a5fa-2e1a3f94177e\">0円決済の商品作って公開しましょうか！</p></blockquote><figcaption></figcaption></figure><p name=\"02a4e298-1c3e-462d-bcb8-ed537b260a80\" id=\"02a4e298-1c3e-462d-bcb8-ed537b260a80\">商品とプランを作り、表紙の画像を付け、申し込んだ人に届くお礼の文章を書き、会員サイトをひも付けて公開する。ここまで全部やってくれました。</p><p name=\"047abde1-3f6e-4d7a-9538-9b47f3ffdf86\" id=\"047abde1-3f6e-4d7a-9538-9b47f3ffdf86\">完成したものはこちらです。</p><figure name=\"718c02b9-97cf-4dc0-be24-d8f026aef16d\" id=\"718c02b9-97cf-4dc0-be24-d8f026aef16d\" data-src=\"https://mosh.jp/products/409dade1-dfa0-482b-8843-16ef79f91d10\" data-identifier=\"null\" embedded-service=\"external-article\" embedded-content-key=\"embca4baeb4906a\"> \n<a href=\"https://mosh.jp/products/409dade1-dfa0-482b-8843-16ef79f91d10\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong>\nAIと作る | 山本 一将\n</strong>\n<em>\n発表資料、個人開発、文章、将棋AI。AIと一緒に作ってきたものの、作り方とつまずいた所をまとめた無料の会員サイトです。 作\n</em>\n<em>\nmosh.jp\n</em>\n</a><a href=\"https://mosh.jp/products/409dade1-dfa0-482b-8843-16ef79f91d10\" rel=\"nofollow noopener\" target=\"_blank\"></a>\n\n \n</figure><h2 name=\"f1b7cd65-cbb3-4f27-9ef3-b5d20eb4b4a3\" id=\"f1b7cd65-cbb3-4f27-9ef3-b5d20eb4b4a3\">画面でやっていたことを全部任せられた</h2><p name=\"f0417062-f3a3-4589-aa99-01fbb7f90206\" id=\"f0417062-f3a3-4589-aa99-01fbb7f90206\">画面でやらなくちゃいけないことを全部 AI に任せられたのは、体験がいいなと感じました。画面で同じものを作ると手数が多くて、かなり時間がかかります。それが、体感では 30 分くらいでできました。</p><p name=\"10c1ba53-2584-4d86-acd2-db8bf02f0012\" id=\"10c1ba53-2584-4d86-acd2-db8bf02f0012\">想像どおり、しっかりと作り込んでくれたと思います。</p><p name=\"131b1487-b5c9-4fca-9161-d471df559ede\" id=\"131b1487-b5c9-4fca-9161-d471df559ede\">これが MCP 経由で作れるなら、クリエイターの時間を短縮できます。誰でもコンテンツを作って販売する、ということもすごく実践しやすくなるのかなと思いました。</p><h2 name=\"0cd7937d-c492-46ee-845b-4f6ba7834e2b\" id=\"0cd7937d-c492-46ee-845b-4f6ba7834e2b\">来年の展望</h2><p name=\"b3dae3f2-aac3-476c-b5b2-c76f43de99ec\" id=\"b3dae3f2-aac3-476c-b5b2-c76f43de99ec\">これまでは、画面でどう使ってもらうかを中心に考えてきました。これからは AI に頼んで作るクリエイターも増えていくと思います。来年は、画面から触っても AI に頼んでも気持ちよく使える会員サイトを、チームでつくっていきます。</p><p name=\"094f4e33-15fa-430e-acf2-da4471e9fb91\" id=\"094f4e33-15fa-430e-acf2-da4471e9fb91\">また、作る手間を AI に任せられるようになると、クリエイターは「何を届けたいか」を考えることに時間を使えます。今回、自分で作ってみてそれを実感しました。来年は、そんな体験を会員サイトから広げていきたいです。</p><p name=\"ece98a91-70d5-45b4-b5ff-a2a8d4d29f45\" id=\"ece98a91-70d5-45b4-b5ff-a2a8d4d29f45\">来年も頑張ります！💪</p>",
+  "separator": null,
+  "publish_at": "2026-12-25T16:18:20.000+09:00",
+  "created_at": "2026-12-25T15:17:15.000+09:00",
+  "note_url": "https://note.com/kyamamoto9120/n/n5b712ed55d64",
+  "price": 0,
+  "is_limited": false,
+  "is_trial": false,
+  "eyecatch": "https://assets.st-note.com/production/uploads/images/355421865/rectangle_large_type_2_9d9bb487e1a48f11b82198a6d8442cc9.png?fit=bounds&quality=85&width=1280",
+  "eyecatch_alt": "見出し画像",
+  "eyecatch_width": 1920,
+  "eyecatch_height": 1005,
+  "hashtags": [
+    "#アドベントカレンダー",
+    "#mosh"
+  ],
+  "pictures": [
+    {
+      "caption": null,
+      "key": "1798179585-uv5EhtINZW3s8CbenP6QUSOg",
+      "url": "https://assets.st-note.com/img/1798179585-uv5EhtINZW3s8CbenP6QUSOg.png",
+      "thumbnail_url": "https://assets.st-note.com/img/1798179585-uv5EhtINZW3s8CbenP6QUSOg.png",
+      "alt": "画像1",
+      "width": null,
+      "height": null,
+      "index": 0
+    },
+    {
+      "caption": null,
+      "key": "1798179603-bB2ETZPaNzylJKe5rmnCivcw",
+      "url": "https://assets.st-note.com/img/1798179603-bB2ETZPaNzylJKe5rmnCivcw.png",
+      "thumbnail_url": "https://assets.st-note.com/img/1798179603-bB2ETZPaNzylJKe5rmnCivcw.png",
+      "alt": "画像2",
+      "width": null,
+      "height": null,
+      "index": 1
+    },
+    {
+      "caption": null,
+      "key": "1798179958-1p2cD0luMm6n3bZejfX5GzTC",
+      "url": "https://assets.st-note.com/img/1798179958-1p2cD0luMm6n3bZejfX5GzTC.png",
+      "thumbnail_url": "https://assets.st-note.com/img/1798179958-1p2cD0luMm6n3bZejfX5GzTC.png",
+      "alt": "画像3",
+      "width": null,
+      "height": null,
+      "index": 2
+    },
+    {
+      "caption": null,
+      "key": "1798179703-x60Bjr9HkTVSyOMpDAYdFvCs",
+      "url": "https://assets.st-note.com/img/1798179703-x60Bjr9HkTVSyOMpDAYdFvCs.png",
+      "thumbnail_url": "https://assets.st-note.com/img/1798179703-x60Bjr9HkTVSyOMpDAYdFvCs.png",
+      "alt": "画像4",
+      "width": null,
+      "height": null,
+      "index": 3
+    }
+  ],
+  "embedded_contents": [
+    {
+      "key": "embd92a613c91ba",
+      "url": "https://mosh.jp/products/409dade1-dfa0-482b-8843-16ef79f91d10",
+      "service": "external-article",
+      "identifier": null,
+      "caption": null,
+      "html_for_embed": "<span><div class=\"external-article-widget\">\n<a href=\"https://mosh.jp/products/409dade1-dfa0-482b-8843-16ef79f91d10\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong class=\"external-article-widget-title\">\nAIと作る | 山本 一将\n</strong>\n<em class=\"external-article-widget-description\">\n発表資料、個人開発、文章、将棋AI。AIと一緒に作ってきたものの、作り方とつまずいた所をまとめた無料の会員サイトです。 作\n</em>\n<em class=\"external-article-widget-url\">\nmosh.jp\n</em>\n</a><a class=\"external-article-widget-image\" href=\"https://mosh.jp/products/409dade1-dfa0-482b-8843-16ef79f91d10\" rel=\"nofollow noopener\" style=\"background-image: url('https://assets.st-note.com/production/uploads/ext/1901a141ea5504272af713444445d864cb783e64912cec71c58aecb2d535.png?x-type=ogp');\" target=\"_blank\"></a>\n\n</div>\n</span>",
+      "html_for_display": null
+    },
+    {
+      "key": "emb32a72c28ecf8",
+      "url": "https://adventar.org/calendars/13046",
+      "service": "oembed",
+      "identifier": null,
+      "caption": null,
+      "html_for_embed": "<span><div class=\"fude-iframe-oembed-widget\" style=\"width: 100%;\">\n<div class=\"fude-iframe-oembed-widget__wrap\" style=\"height: 362px;\">\n<div class=\"fude-iframe-oembed-widget__inner\">\n<iframe allow=\"clipboard-write\" allowtransparency=\"true\" class=\"fude-iframe-oembed-widget__iframe\" frameborder=\"0\" scrolling=\"no\" src=\"https://adventar.org/calendars/13046/embed\"></iframe>\n</div>\n</div>\n<div class=\"fude-iframe-oembed-widget__domain\">\n<a class=\"fude-iframe-oembed-widget__link\" href=\"https://adventar.org\" target=\"_blank\">\nadventar.org\n</a>\n</div>\n</div>\n</span>",
+      "html_for_display": null
+    },
+    {
+      "key": "emb078cd75e4175",
+      "url": "https://zenn.dev/moshjp/articles/d4f9f6315fef25",
+      "service": "external-article",
+      "identifier": null,
+      "caption": null,
+      "html_for_embed": "<span><div class=\"external-article-widget\">\n<a href=\"https://zenn.dev/moshjp/articles/d4f9f6315fef25\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong class=\"external-article-widget-title\">\nMOSH MCPの今を語ろう\n</strong>\n<em class=\"external-article-widget-description\">\n\n</em>\n<em class=\"external-article-widget-url\">\nzenn.dev\n</em>\n</a><a class=\"external-article-widget-image\" href=\"https://zenn.dev/moshjp/articles/d4f9f6315fef25\" rel=\"nofollow noopener\" style=\"background-image: url('https://assets.st-note.com/production/uploads/ext/db14739b830e83801bd89e495e88a9e415e73a515dbe38637889005f9047.png?x-type=ogp');\" target=\"_blank\"></a>\n\n</div>\n</span>",
+      "html_for_display": null
+    },
+    {
+      "key": "emb582cdb261a76",
+      "url": "https://mosh.jp/mosh_kazu/profile",
+      "service": "external-article",
+      "identifier": null,
+      "caption": null,
+      "html_for_embed": "<span><div class=\"external-article-widget\">\n<a href=\"https://mosh.jp/mosh_kazu/profile\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong class=\"external-article-widget-title\">\n山本 一将｜焚き火を愛するエンジニア - MOSH\n</strong>\n<em class=\"external-article-widget-description\">\n「こういうことってできないのかな」が「できた！」に変わる瞬間を、一つでも多くつくりたい。 MOSH株式会社のエンジニアリン\n</em>\n<em class=\"external-article-widget-url\">\nmosh.jp\n</em>\n</a><a class=\"external-article-widget-image\" href=\"https://mosh.jp/mosh_kazu/profile\" rel=\"nofollow noopener\" style=\"background-image: url('https://assets.st-note.com/production/uploads/ext/d0fd7b81a50d7faed5ea1bee509247b55243c917fd783c3396df3e565ef4.jpeg?x-type=ogp');\" target=\"_blank\"></a>\n\n</div>\n</span>",
+      "html_for_display": null
+    },
+    {
+      "key": "embca4baeb4906a",
+      "url": "https://mosh.jp/products/409dade1-dfa0-482b-8843-16ef79f91d10",
+      "service": "external-article",
+      "identifier": null,
+      "caption": null,
+      "html_for_embed": "<span><div class=\"external-article-widget\">\n<a href=\"https://mosh.jp/products/409dade1-dfa0-482b-8843-16ef79f91d10\" rel=\"nofollow noopener\" target=\"_blank\">\n<strong class=\"external-article-widget-title\">\nAIと作る | 山本 一将\n</strong>\n<em class=\"external-article-widget-description\">\n発表資料、個人開発、文章、将棋AI。AIと一緒に作ってきたものの、作り方とつまずいた所をまとめた無料の会員サイトです。 作\n</em>\n<em class=\"external-article-widget-url\">\nmosh.jp\n</em>\n</a><a class=\"external-article-widget-image\" href=\"https://mosh.jp/products/409dade1-dfa0-482b-8843-16ef79f91d10\" rel=\"nofollow noopener\" style=\"background-image: url('https://assets.st-note.com/production/uploads/ext/1901a141ea5504272af713444445d864cb783e64912cec71c58aecb2d535.png?x-type=ogp');\" target=\"_blank\"></a>\n\n</div>\n</span>",
+      "html_for_display": null
+    }
+  ],
+  "user": {
+    "urlname": "kyamamoto9120",
+    "nickname": "山本一将｜焚き火を愛するエンジニア"
+  },
+  "_fetched_at": "2026-12-28T03:24:35.193Z"
+}

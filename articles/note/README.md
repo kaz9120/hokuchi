@@ -4,10 +4,12 @@
 読む用の Markdown (`index.md`) の 2 層でアーカイブしています。取り込みと検査は
 `tools/notes` の `hokuchi-note` が行います。
 
-全 64 本。
+全 66 本。
 
 | 公開日 | タイトル | 原文 |
 |---|---|---|
+| 2026-12-25 | [MOSH MCPで自分のサイトを作ってみた](2026-12-25-mosh-mcp/) | [note](https://note.com/kyamamoto9120/n/n5b712ed55d64) |
+| 2026-12-21 | [私がメガジョッキ会に参加する理由](2026-12-21-mega-jokki-kai/) | [note](https://note.com/kyamamoto9120/n/na88078e97032) |
 | 2026-12-16 | [ありがとう、LINE Developer Community！](2026-12-16-2026-12-15-6qn6/) | [note](https://note.com/kyamamoto9120/n/n8786ab688721) |
 | 2026-12-09 | [肉を焼かない徒歩キャンパーは、焚き火で何をつまむか](2026-12-09-lawson-horumon-nabe/) | [note](https://note.com/kyamamoto9120/n/nb15c8455a12c) |
 | 2026-12-07 | [AIがいる前提なら、発表の準備で何をするべきか](2026-12-07-building-my-presentation-tool/) | [note](https://note.com/kyamamoto9120/n/nc32bd40b2a0e) |

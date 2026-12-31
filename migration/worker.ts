@@ -1,5 +1,6 @@
-// Hokuchi へ移すための、一度だけ使う Worker。GET /?token=…&n=20 を呼ぶたびに、まだ入っていない
-// ファイルを n 個入れて、残りの数を返す。全部入ると、発表を公開の状態にする。
+// Hokuchi へ移すための、一度だけ使う Worker。毎分動き、まだ入っていないファイルを少しずつ入れる。
+// 全部入ると、発表を公開の状態にする。本番の Worker の RELEASE_FILES をつないで置き直すと、
+// 公開した発表の画像と PDF を作らせる。外から呼ぶ口はない。
 
 import { Store } from '../../hidoko/apps/hokuchi/workers/store'
 import { publish, releaseOf } from '../../hidoko/apps/hokuchi/workers/talks/release'
@@ -10,8 +11,10 @@ interface Env extends AppEnv {
   /** 一覧とファイルを読む場所 */
   SOURCE: string
   USER_ID: string
-  TOKEN: string
 }
+
+/** 1 回に外から読めるのは 50 個まで (無料プラン) */
+const FILES_PER_RUN = 30
 
 interface Item {
   id: string
@@ -26,9 +29,7 @@ interface Item {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const params = new URL(request.url).searchParams
-    if (!env.TOKEN || params.get('token') !== env.TOKEN) return new Response(null, { status: 404 })
+  async scheduled(_: unknown, env: Env): Promise<void> {
     const get = async (path: string) => {
       const res = await fetch(`${env.SOURCE}/${path.split('/').map(encodeURIComponent).join('/')}`)
       if (!res.ok) throw new Error(`${path}: ${res.status}`)
@@ -43,7 +44,7 @@ export default {
     const done = new Set(results.map((r) => `${r.work_id}/${r.path}`))
     const rest = works.flatMap((w) => w.files.filter((f) => !done.has(`${w.id}/${f.path}`)).map((f) => ({ ...f, work: w })))
     const now = Date.now()
-    for (const { work: w, path, from } of rest.slice(0, Number(params.get('n') ?? 10))) {
+    for (const { work: w, path, from } of rest.slice(0, FILES_PER_RUN)) {
       await env.DB.prepare(
         `INSERT OR IGNORE INTO works (id, user_id, kind, title, tags, cover, url, date, preview_key, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -54,16 +55,19 @@ export default {
       if (assetType(path)) await store.putAsset(w.id, path, bytes)
       else await store.write(w.id, path, new TextDecoder().decode(bytes))
     }
-    const left = Math.max(0, rest.length - Number(params.get('n') ?? 10))
-    const published: string[] = []
-    if (left === 0) {
-      const RELEASE_FILES = env.RELEASE_FILES ?? { idFromName: (n: string) => n, get: () => ({ start: async () => {} }) }
-      for (const w of works) {
-        if (!w.release || (await releaseOf(env, w.id))) continue
-        await publish({ ...env, RELEASE_FILES } as AppEnv, store, w.id, { ...w.release, listed: true })
-        published.push(w.release.slug)
+    const left = Math.max(0, rest.length - FILES_PER_RUN)
+    console.log(`残り ${left}`)
+    if (left > 0) return
+    const RELEASE_FILES = env.RELEASE_FILES ?? { idFromName: (n: string) => n, get: () => ({ start: async () => {} }) }
+    for (const w of works) {
+      if (!w.release) continue
+      const release = await releaseOf(env, w.id)
+      if (!release) await publish({ ...env, RELEASE_FILES } as AppEnv, store, w.id, { ...w.release, listed: true })
+      else if (env.RELEASE_FILES && release.pages === null) {
+        // 1 分に 1 つずつ。同時に開けるブラウザは 3 つまで
+        await env.RELEASE_FILES.get(env.RELEASE_FILES.idFromName(w.id)).start(w.id)
+        return
       }
     }
-    return Response.json({ total: works.flatMap((w) => w.files).length, left, published })
   },
 }

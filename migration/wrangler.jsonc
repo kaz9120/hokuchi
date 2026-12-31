@@ -6,6 +6,6 @@
   "triggers": { "crons": ["* * * * *"] },
   "workers_dev": false,
   "observability": { "enabled": true },
-  "d1_databases": [{ "binding": "DB", "database_name": "hidoko-hokuchi", "database_id": "00000000-0000-0000-0000-000000000000" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "hidoko-hokuchi", "database_id": "d86d3431-720b-4300-8f63-1a824a3284bd" }],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "hidoko-hokuchi" }]
 }

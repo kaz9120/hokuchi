@@ -1,0 +1,8 @@
+{
+  "name": "hidoko-hokuchi-migration",
+  "main": "./worker.ts",
+  "compatibility_date": "2026-05-06",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [{ "binding": "DB", "database_name": "hidoko-hokuchi", "database_id": "00000000-0000-0000-0000-000000000000" }],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "hidoko-hokuchi" }]
+}

@@ -3,7 +3,7 @@
 // 公開した発表の画像と PDF を作らせる。外から呼ぶ口はない。
 
 import { Store } from '../../hidoko/apps/hokuchi/workers/store'
-import { publish, releaseOf } from '../../hidoko/apps/hokuchi/workers/talks/release'
+import { publish, releaseKey, releaseOf } from '../../hidoko/apps/hokuchi/workers/talks/release'
 import type { Env as AppEnv } from '../../hidoko/apps/hokuchi/workers/types'
 import { assetType } from '../../hidoko/apps/hokuchi/workers/paths'
 
@@ -64,7 +64,8 @@ export default {
       const release = await releaseOf(env, w.id)
       if (!release) await publish({ ...env, RELEASE_FILES } as AppEnv, store, w.id, { ...w.release, listed: true })
       else if (env.RELEASE_FILES && release.pages === null) {
-        // 1 分に 1 つずつ。同時に開けるブラウザは 3 つまで
+        // 1 つずつ。撮り始めたもの (最初に talk.md ができる) は、終わるのを待つ
+        if (await env.FILES.head(`${releaseKey(release)}/talk.md`)) return
         await env.RELEASE_FILES.get(env.RELEASE_FILES.idFromName(w.id)).start(w.id)
         return
       }

@@ -7,5 +7,6 @@
   "workers_dev": false,
   "observability": { "enabled": true },
   "d1_databases": [{ "binding": "DB", "database_name": "hidoko-hokuchi", "database_id": "d86d3431-720b-4300-8f63-1a824a3284bd" }],
+  "durable_objects": { "bindings": [{ "name": "RELEASE_FILES", "class_name": "ReleaseFiles", "script_name": "hidoko-hokuchi" }] },
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "hidoko-hokuchi" }]
 }
